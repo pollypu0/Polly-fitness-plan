@@ -19,16 +19,21 @@ const PROMPT = `你是一名注册营养师，帮用户估算她这一口吃的�
 用户在香港，常吃中式家常菜、茶餐厅、便利店食品。
 
 要求：
-1. 把照片里（或文字描述里）的每一样食物分开列出，用简体中文写名字。
-2. 先估每样的可食用重量（克，熟重），再按常见营养数据库算热量和三大营养素。
+1. 把照片里（或文字描述里）的每一份食物分开列出，用简体中文写名字。一碗面、一杯饮料、一个三明治各算一份；一盘里分得开的菜也可以分开。
+2. 先估每份的可食用重量（克，熟重），再按常见营养数据库算热量和三大营养素。
 3. 中式炒菜、茶餐厅菜要把看不见的烹调油算进去，宁可略高也不要低估。酱汁、勾芡、糖也要算。
 4. 如果照片是包装食品的营养成分表，就严格按表上的数字和份量算。
 5. 用户写的备注（重量、做法、吃了多少）优先于你从照片的判断。
 6. sticker 从这个列表里选一个最像的：${STICKERS.join(", ")}。实在没有就用 other。
 7. confidence 写 high、medium 或 low。
+8. 如果有照片，给每一份食物标出它在照片里的位置，坐标都按 0 到 1000 归一化，先 y 后 x：
+   box_2d 是 [ymin, xmin, ymax, xmax]；
+   outline 是沿着这份食物外轮廓走一圈的点 [[y, x], ...]，12 到 40 个点，按顺序排列。
+   食物装在碗、盘、杯子或包装里时，轮廓要把容器一起包进去，像把整份食物剪下来做成贴纸。
+   没有照片时不要这两项。
 
 只输出 JSON，格式：
-{"items":[{"name":"米饭","grams":150,"kcal":174,"protein":3.9,"carbs":38,"fat":0.4,"sticker":"rice","confidence":"medium"}],"note":"一句话说明估算依据或不确定的地方"}`;
+{"items":[{"name":"番茄鸡蛋面","grams":450,"kcal":485,"protein":18,"carbs":70,"fat":14,"sticker":"noodles","confidence":"medium","box_2d":[120,80,520,560],"outline":[[130,300],[150,420],[300,550],[480,420],[500,300],[470,150],[300,90],[160,170]]}],"note":"一句话说明估算依据或不确定的地方"}`;
 
 async function verifyUser(req) {
   const auth = req.headers["authorization"] || "";
@@ -48,6 +53,24 @@ function num(v) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : 0;
 }
 
+function cleanBox(b) {
+  if (!Array.isArray(b) || b.length !== 4) return null;
+  const v = b.map(Number);
+  if (v.some((n) => !Number.isFinite(n))) return null;
+  const [y0, x0, y1, x1] = v.map((n) => Math.max(0, Math.min(1000, n)));
+  if (y1 - y0 < 20 || x1 - x0 < 20) return null;
+  return [y0, x0, y1, x1];
+}
+function cleanOutline(o) {
+  if (!Array.isArray(o)) return null;
+  const pts = o
+    .filter((p) => Array.isArray(p) && p.length >= 2)
+    .map((p) => [Number(p[0]), Number(p[1])])
+    .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    .map((p) => [Math.max(0, Math.min(1000, p[0])), Math.max(0, Math.min(1000, p[1]))]);
+  return pts.length >= 6 ? pts.slice(0, 80) : null;
+}
+
 function clean(data) {
   const items = Array.isArray(data && data.items) ? data.items : [];
   return {
@@ -60,6 +83,8 @@ function clean(data) {
       fat: num(it.fat),
       sticker: STICKERS.includes(it.sticker) ? it.sticker : "other",
       confidence: ["high", "medium", "low"].includes(it.confidence) ? it.confidence : "medium",
+      box: cleanBox(it.box_2d),
+      outline: cleanOutline(it.outline),
     })),
     note: String((data && data.note) || "").slice(0, 200),
   };
@@ -93,7 +118,10 @@ export default async function handler(req, res) {
   if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
   parts.push({ text: note.trim() ? `用户备注：${note}` : "用户没有写备注。" });
 
-  const models = [process.env.GEMINI_MODEL, "gemini-3.6-flash", "gemini-3-flash-preview"].filter(Boolean);
+  // 免费额度每个模型分开算：Flash 各 20 次/天，Flash Lite 各 500 次/天。前面的用完自动换下一个。
+  const MAIN = [process.env.GEMINI_MODEL, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview"].filter(Boolean);
+  const LITE = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+  const models = [...new Set([...MAIN, ...LITE])];
   let lastErr = "";
   for (const model of models) {
     try {
@@ -108,26 +136,25 @@ export default async function handler(req, res) {
           }),
         }
       );
-      if (r.status === 404) {
-        lastErr = `模型 ${model} 不可用`;
+      if (r.status === 404 || r.status === 429 || r.status === 503) {
+        lastErr = r.status === 429 ? "quota" : `模型 ${model} 暂时不可用`;
         continue;
       }
       const j = await r.json();
       if (!r.ok) {
         lastErr = (j && j.error && j.error.message) || `Gemini 返回 ${r.status}`;
-        if (r.status === 429) break;
         continue;
       }
       const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
       const s = text.indexOf("{");
       const e = text.lastIndexOf("}");
       const data = JSON.parse(text.slice(s, e + 1));
-      res.status(200).json({ ...clean(data), model });
+      res.status(200).json({ ...clean(data), model, fallback: LITE.includes(model) });
       return;
     } catch (err) {
       lastErr = String(err && err.message ? err.message : err);
     }
   }
-  res.status(502).json({ error: lastErr.includes("quota") || lastErr.includes("429") ? "今天的免费额度用完了，明天再试" : `识别失败：${lastErr}` });
+  res.status(502).json({ error: lastErr.includes("quota") || lastErr.includes("429") ? "今天的免费额度都用完了，香港时间下午 4 点左右会重置" : `识别失败：${lastErr}` });
 }
 

@@ -46,14 +46,17 @@ const dayColors = {
 };
 
 const weekSchedule = [
-  { day: "周一", label: "MON", type: "strength", title: "胸 + 肩 + 三头", icon: "💪" },
-  { day: "周二", label: "TUE", type: "cardio", title: "低强度有氧", icon: "🚶‍♀️" },
-  { day: "周三", label: "WED", type: "strength", title: "全身 + 核心", icon: "💪" },
-  { day: "周四", label: "THU", type: "strength", title: "背 + 二头", icon: "💪" },
-  { day: "周五", label: "FRI", type: "cardio", title: "低强度有氧", icon: "🚶‍♀️" },
-  { day: "周六", label: "SAT", type: "strength", title: "核心 + 体态", icon: "🧘‍♀️" },
+  { day: "周一", label: "MON", type: "strength", title: "臀腿 A + 爬坡", icon: "🍑" },
+  { day: "周二", label: "TUE", type: "strength", title: "上肢 A（拉）+ 爬坡", icon: "💪" },
+  { day: "周三", label: "WED", type: "cardio", title: "稳态爬坡", icon: "⛰️" },
+  { day: "周四", label: "THU", type: "rest", title: "完全休息", icon: "😴" },
+  { day: "周五", label: "FRI", type: "strength", title: "臀腿 B + 核心 + 爬坡", icon: "🍑" },
+  { day: "周六", label: "SAT", type: "strength", title: "上肢 B（推拉）+ 递增爬坡", icon: "💪" },
   { day: "周日", label: "SUN", type: "rest", title: "完全休息", icon: "😴" },
 ];
+
+// 燃脂心率：24 岁，最大心率约 191 到 196，取 65% 到 75%
+const FAT_BURN_HR = "125 到 145 次/分";
 
 const menstrualTips = {
   1: ["优先休息，给身体一点缓冲时间。", "温水少量多次，腹部注意保暖。", "如果疼痛或出血明显异常，及时就医。"],
@@ -62,160 +65,80 @@ const menstrualTips = {
   later: ["先感受今天的精神和身体状态。", "需要休息就安心休息，不影响打卡。", "准备好恢复训练时，再选择“可以训练”。"],
 };
 
-const strengthDiet = [
-  {
-    time: "7:30",
-    meal: "早餐",
-    tag: "BREAKFAST",
-    items: [
-      { cat: "碳水", name: "燕麦 + 牛奶", amount: "30g 燕麦" },
-      { cat: "水果", name: "蓝莓", amount: "50g" },
-      { cat: "蛋白质", name: "鸡蛋", amount: "2 个" },
-      { cat: "补剂", name: "鱼油", amount: "2 粒" },
-      { cat: "碳水", name: "面包 / 红薯 / 紫薯 / 南瓜", amount: "任选适量" },
-    ],
-  },
-  {
-    time: "12:00",
-    meal: "午餐",
-    tag: "LUNCH",
-    items: [
-      { cat: "蛋白质", name: "鸡肉 / 牛肉 / 去皮鸡腿", amount: "100-150g" },
-      { cat: "蔬菜", name: "绿叶菜", amount: "不限量" },
-    ],
-    note: "主食挪到傍晚 · 这餐只吃蛋白 + 蔬菜",
-  },
-  {
-    time: "16:00",
-    meal: "力量训练",
-    tag: "TRAINING",
-    items: [{ cat: "训练", name: "按当日训练计划执行", amount: "60-75 min" }],
-    highlight: true,
-  },
-  {
-    time: "17:30",
-    meal: "训练后",
-    tag: "POST-WORKOUT",
-    items: [
-      { cat: "碳水", name: "香蕉", amount: "2-3 根" },
-      { cat: "补剂", name: "蛋白粉", amount: "1 勺" },
-    ],
-    note: "训练后 30 分钟内 · 快速碳水先补一波",
-    highlight: true,
-  },
-  {
-    time: "19:00",
-    meal: "晚餐",
-    tag: "DINNER",
-    items: [
-      { cat: "碳水", name: "米饭（熟重）", amount: "150-200g" },
-      { cat: "蛋白质", name: "鱼肉 / 鸡胸 / 牛肉", amount: "150-200g" },
-      { cat: "蔬菜", name: "绿叶菜", amount: "不限量" },
-      { cat: "脂肪", name: "坚果", amount: "20g" },
-    ],
-    note: "全天主要碳水在此 · 晚上有碳水帮助入睡",
-    highlight: true,
-  },
-];
-
-const cardioDiet = [
-  {
-    time: "7:30",
-    meal: "早餐",
-    tag: "BREAKFAST",
-    items: [
-      { cat: "碳水", name: "燕麦 + 牛奶", amount: "30g 燕麦" },
-      { cat: "水果", name: "蓝莓", amount: "50g" },
-      { cat: "蛋白质", name: "鸡蛋", amount: "2 个" },
-      { cat: "补剂", name: "鱼油", amount: "2 粒" },
-    ],
-  },
-  {
-    time: "12:00",
-    meal: "午餐",
-    tag: "LUNCH",
-    items: [
-      { cat: "蛋白质", name: "鸡肉 / 鱼肉 / 牛肉", amount: "100-150g" },
-      { cat: "蔬菜", name: "绿叶菜", amount: "不限量" },
-    ],
-    note: "不吃主食",
-  },
-  {
-    time: "16:00",
-    meal: "有氧训练",
-    tag: "CARDIO",
-    items: [{ cat: "训练", name: "快走 / 椭圆机 / 骑车，心率 ≈130", amount: "40 min" }],
-    highlight: true,
-  },
-  {
-    time: "18:30",
-    meal: "晚餐",
-    tag: "DINNER",
-    items: [
-      { cat: "蛋白质", name: "鱼肉 / 鸡胸 / 牛肉", amount: "150-200g" },
-      { cat: "碳水", name: "红薯 / 米饭", amount: "80-100g" },
-      { cat: "蔬菜", name: "绿叶菜", amount: "不限量" },
-      { cat: "脂肪", name: "坚果", amount: "20g" },
-    ],
-    note: "有氧日碳水比力量日少，但晚餐保留碳水帮助睡眠",
-    highlight: true,
-  },
-];
+const DIET_STANDARD = {
+  train: { label: "训练日", days: "周一 二 三 五 六", kcal: 1500, protein: 110, carbs: 155, fat: 45 },
+  rest: { label: "休息日", days: "周四 日", kcal: 1350, protein: 110, carbs: 125, fat: 45 },
+  fiber: 25,
+  rules: [
+    { title: "吃饭时间", text: "早餐随意；午饭在训练前 1 到 2 小时吃（约 11:30 到 12:00），带一小份主食，练起来才有劲；碳水的大头放在练完那一餐和晚饭。" },
+    { title: "晚上要有碳水", text: "晚饭别完全不吃主食，碳水能帮助入睡。晚饭离睡觉留 2 到 3 小时。" },
+    { title: "蛋白质分开吃", text: "110g 分到三餐和一次加餐里，每餐 25 到 35g，比一顿吃很多更好吸收。" },
+    { title: "纤维和水", text: "每天纤维 25g：每餐一拳以上蔬菜，主食换一部分成燕麦、红薯、糙米。蛋白质吃得多更要多喝水。" },
+    { title: "咖啡因", text: "咖啡、奶茶、预锻炼饮料都放在下午两点前。" },
+    { title: "最低线", text: "一天不要低于 1310 大卡（基础代谢）。吃太少会掉肌肉、睡不好。" },
+    { title: "鱼油", text: "照旧每天早餐 2 粒。" },
+  ],
+};
 
 const trainingDetails = [
   {
     day: "周一",
-    title: "胸 + 肩 + 三头",
+    title: "臀腿 A",
     exercises: [
-      { name: "哑铃卧推 / 杠铃卧推", sets: "4 × 10-12" },
-      { name: "上斜哑铃飞鸟", sets: "3 × 12" },
-      { name: "坐姿哑铃推举", sets: "4 × 10-12" },
-      { name: "侧平举", sets: "3 × 15" },
-      { name: "绳索下压（三头）", sets: "3 × 12-15" },
-      { name: "仰卧臂屈伸", sets: "3 × 12" },
+      { section: "力量 约 40 分钟" },
+      { name: "哑铃相扑深蹲", sets: "4 × 12", cue: "脚比肩宽，脚尖外开，膝盖和脚尖同一个方向" },
+      { name: "杠铃臀推", sets: "4 × 12", cue: "上背靠凳，顶到最高点夹臀停 1 秒，肋骨别外翻", alt: "没有杠铃：臀推机，或哑铃压在胯上做" },
+      { name: "罗马尼亚硬拉", sets: "4 × 12", cue: "膝盖微屈，屁股往后推，背挺直，重量贴着腿走", alt: "没有杠铃：两只哑铃做" },
+      { name: "前倾髋外展 超级组", sets: "4 × (12+12)", cue: "上身前倾，先慢 12 次再快 12 次", alt: "没有器材：弹力带套膝盖坐着做" },
     ],
+    cardio: { title: "爬坡 20 分钟", detail: "坡度 10 到 12，速度 4.0 到 4.5，稳着走" },
+  },
+  {
+    day: "周二",
+    title: "上肢 A（以拉为主）",
+    exercises: [
+      { section: "力量 约 35 分钟" },
+      { name: "高位下拉", sets: "4 × 10-12", cue: "肩膀先往下沉，手肘往口袋方向拉，身体别后仰太多", alt: "没有器材：弹力带挂高处下拉" },
+      { name: "坐姿划船", sets: "4 × 10-12", cue: "挺胸，手肘贴着身体往后拉，夹背停 1 秒", alt: "没有器材：哑铃单臂划船" },
+      { name: "面拉", sets: "3 × 15", cue: "绳子拉向额头，手肘比手腕高，最后手往外转", alt: "没有绳索：弹力带面拉" },
+      { name: "俯身 YTW", sets: "3 × 每个字母 10", cue: "拇指朝上，用上背发力，别耸肩，1 到 2kg 哑铃" },
+    ],
+    cardio: { title: "爬坡 20 分钟", detail: "稳态：坡度 10 到 12，速度 4.2 到 4.5" },
   },
   {
     day: "周三",
-    title: "全身 + 核心",
-    exercises: [
-      { section: "🏋️ 健身房" },
-      { name: "高脚杯深蹲（轻，功能性）", sets: "4 × 12-15" },
-      { name: "哑铃卧推", sets: "4 × 8-12" },
-      { name: "坐姿划船", sets: "4 × 10-12" },
-      { name: "哑铃推肩", sets: "3 × 10-12" },
-      { section: "🏠 房间" },
-      { name: "死虫", sets: "3 × 12 每侧" },
-      { name: "平板支撑", sets: "3 × 45-60s" },
-      { name: "反向卷腹", sets: "3 × 15" },
-    ],
+    title: "稳态爬坡",
+    exercises: [],
+    cardio: { title: "爬坡 40 分钟", detail: "热身 5 分钟，燃脂 30 分钟（坡度 10 到 12，速度 4.2 到 4.5），冷身 5 分钟。累的时候换成在外面走够一万步，也算完成。" },
   },
   {
-    day: "周四",
-    title: "背 + 二头",
+    day: "周五",
+    title: "臀腿 B（偏臀）+ 核心",
     exercises: [
-      { name: "引体向上 / 高位下拉", sets: "4 × 8-12" },
-      { name: "坐姿划船", sets: "4 × 10-12" },
-      { name: "单臂哑铃划船", sets: "3 × 10 每侧" },
-      { name: "直臂下压", sets: "3 × 12-15" },
-      { name: "哑铃弯举", sets: "3 × 12" },
-      { name: "锤式弯举", sets: "3 × 12" },
+      { section: "力量 约 35 分钟" },
+      { name: "保加利亚分腿蹲", sets: "3 × 每边 10", cue: "后脚放凳上，上身微微前倾，更练臀", alt: "没有凳子：哑铃箭步蹲" },
+      { name: "单腿臀桥", sets: "3 × 每边 12", cue: "脚跟发力，顶起停 1 秒，骨盆别歪，可抱一只哑铃" },
+      { name: "腿弯举", sets: "3 × 12", cue: "慢慢放下，别甩", alt: "没有器材：轻一点的哑铃罗马尼亚硬拉" },
+      { name: "髋外展机", sets: "3 × 15", cue: "上身微微前倾，感觉臀侧在用力", alt: "没有器材：弹力带侧走" },
+      { section: "核心 约 10 分钟" },
+      { name: "卷腹", sets: "3 × 15", cue: "下背贴地，用腹部把肩卷起来，别拽脖子" },
+      { name: "死虫", sets: "3 × 每边 10", cue: "下背始终贴地，对侧手脚慢慢伸" },
+      { name: "平板支撑", sets: "3 × 30-45 秒", cue: "屁股别翘也别塌，正常呼吸" },
     ],
+    cardio: { title: "爬坡间歇 20 分钟", detail: "速度 4.5 坡度 12 走 5 分钟，再坡度 15 速度 4.8 走 5 分钟，循环 2 轮" },
   },
   {
     day: "周六",
-    title: "核心 + 体态",
+    title: "上肢 B（推拉都有）",
     exercises: [
-      { section: "🏋️ 健身房" },
-      { name: "高位下拉", sets: "4 × 8-12" },
-      { name: "面拉（改善圆肩）", sets: "3 × 15" },
-      { name: "哑铃侧平举", sets: "3 × 12" },
-      { section: "🏠 房间" },
-      { name: "鸟狗", sets: "3 × 12 每侧" },
-      { name: "徒手臀桥（纠正骨盆前倾）", sets: "3 × 15-20" },
-      { name: "仰卧自行车卷腹", sets: "3 × 12-15 每侧" },
-      { name: "卷腹", sets: "3 × 15" },
+      { section: "力量 约 35 分钟" },
+      { name: "哑铃肩推", sets: "3 × 10-12", cue: "坐着做，核心收紧，别塌腰" },
+      { name: "跪姿俯卧撑", sets: "3 × 8-12", cue: "身体一条直线，胸口贴近地面", alt: "有胸推机也可以用" },
+      { name: "哑铃单臂划船", sets: "3 × 每边 10-12", cue: "手撑凳子，背平，手肘往后上方拉" },
+      { name: "窄握高位下拉", sets: "3 × 12", cue: "掌心相对，拉到胸口上方", alt: "没有器材：弹力带下拉" },
+      { name: "哑铃侧平举", sets: "3 × 15", cue: "手肘微屈，抬到肩膀高度就停，重量轻一点" },
     ],
+    cardio: { title: "递增爬坡 25 分钟", detail: "速度 4.2 到 4.8，坡度 8、10、12 每 5 分钟加一档，到顶回到 8 循环。不空腹做。" },
   },
 ];
 
@@ -271,6 +194,7 @@ function TypeBadge({ type }) {
 }
 
 function PlanScreen({ user, onSignOut }) {
+  stickerStore.uid = user.id;
   const [activeTab, setActiveTab] = useState("checkin");
   const [checkins, setCheckins] = useState({});
   const [weights, setWeights] = useState({});
@@ -312,15 +236,12 @@ function PlanScreen({ user, onSignOut }) {
     saveKey(user.id, "menstrual", next);
   };
 
-  const wKeys = Object.keys(weights).sort();
-  const latestWeight = wKeys.length ? weights[wKeys[wKeys.length - 1]] : null;
 
   const tabs = [
     { id: "checkin", label: "每日打卡" },
     { id: "weight", label: "体重记录" },
     { id: "schedule", label: "周计划" },
-    { id: "strength-diet", label: "力量日饮食" },
-    { id: "cardio-diet", label: "有氧日饮食" },
+    { id: "diet", label: "饮食标准" },
     { id: "training", label: "训练动作" },
     { id: "relax", label: "睡前放松" },
     { id: "notes", label: "注意事项" },
@@ -345,10 +266,10 @@ function PlanScreen({ user, onSignOut }) {
           减脂塑形计划
         </h1>
         <p style={{ fontSize: 13, color: COLORS.textSec, margin: 0, lineHeight: 1.5 }}>
-          力量 4 天 · 有氧 2 天 · 休息 1 天
+          力量 4 天 · 爬坡 6 次 · 休息 2 天
         </p>
         <p style={{ fontSize: 12, color: COLORS.textLight, margin: "4px 0 0" }}>
-          {latestWeight ? `当前 ${latestWeight}kg · 目标 55kg` : "目标 55kg"} · 碳水集中训练后 · 保护睡眠
+          13:30 开练 · 训练日 1500 · 休息日 1350 大卡 · 保护睡眠
         </p>
       </div>
 
@@ -393,8 +314,7 @@ function PlanScreen({ user, onSignOut }) {
           ))}
         {activeTab === "weight" && (loaded ? <WeightView weights={weights} onChange={updateWeights} /> : <Loading />)}
         {activeTab === "schedule" && <ScheduleView />}
-        {activeTab === "strength-diet" && <DietView title="力量训练日饮食" subtitle="碳水总量不变 · 集中在傍晚（训练后 + 晚餐）" meals={strengthDiet} accent={COLORS.accent} />}
-        {activeTab === "cardio-diet" && <DietView title="有氧日饮食" subtitle="碳水比力量日略少 · 晚餐保留碳水助眠" meals={cardioDiet} accent={COLORS.green} />}
+        {activeTab === "diet" && <DietStandardView />}
         {activeTab === "training" && <TrainingView />}
         {activeTab === "relax" && <RelaxView />}
         {activeTab === "notes" && <NotesView />}
@@ -430,10 +350,13 @@ function ScheduleView() {
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 15, fontWeight: 600, color: COLORS.text }}>{d.icon} {d.title}</div>
                 {d.type === "cardio" && (
-                  <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>快走 / 椭圆机 · 40min · 心率 ≈130</div>
+                  <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>40 分钟 · 心率 {FAT_BURN_HR} · 累了就走一万步</div>
+                )}
+                {d.type === "strength" && (
+                  <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>先力量，后爬坡 · 13:30 开始</div>
                 )}
                 {d.type === "rest" && (
-                  <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>完全不练，身体恢复</div>
+                  <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>{d.day === "周四" ? "完全不练 · 明早称重" : "不进健身房 · 日常走够一万步"}</div>
                 )}
               </div>
               <TypeBadge type={d.type} />
@@ -445,10 +368,10 @@ function ScheduleView() {
       {/* Summary cards */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 20 }}>
         {[
-          { label: "训练时间", value: "16:00", sub: "下午 4 点开始" },
-          { label: "训练后餐", value: "17:30", sub: "30 分钟内吃碳水" },
-          { label: "每日热量", value: "1400-1500", sub: "力量日目标" },
-          { label: "蛋白质", value: "112-140g", sub: "每公斤体重 1.6-2g" },
+          { label: "训练时间", value: "13:30", sub: "人少，离睡觉也远" },
+          { label: "燃脂心率", value: "125-145", sub: "微喘能说短句" },
+          { label: "每日热量", value: "1500 / 1350", sub: "训练日 / 休息日" },
+          { label: "称重", value: "每周五", sub: "早上空腹，看三周平均" },
         ].map((s, i) => (
           <div
             key={i}
@@ -470,205 +393,129 @@ function ScheduleView() {
   );
 }
 
-function DietView({ title, subtitle, meals, accent }) {
+function DietStandardView() {
+  const card = { background: COLORS.card, borderRadius: 16, padding: "16px 18px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" };
+  const todayType = schedForDate(ymd(new Date())).type === "rest" ? "rest" : "train";
+  const box = (k) => {
+    const d = DIET_STANDARD[k];
+    const on = k === todayType;
+    const row = (label, g, color) => (
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "6px 0", borderTop: `1px solid ${COLORS.divider}` }}>
+        <span style={{ color: COLORS.textSec }}>{label}</span>
+        <span style={{ fontWeight: 700, color }}>{g}g</span>
+      </div>
+    );
+    return (
+      <div key={k} style={{ ...card, flex: 1, minWidth: 0, border: on ? `2px solid ${COLORS.accent}` : "2px solid transparent" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 13, fontWeight: 700 }}>{d.label}</span>
+          {on && <span style={{ fontSize: 10.5, fontWeight: 700, color: COLORS.accent, background: COLORS.accentSoft, padding: "2px 8px", borderRadius: 20 }}>今天</span>}
+        </div>
+        <div style={{ fontSize: 11, color: COLORS.textLight, marginTop: 2 }}>{d.days}</div>
+        <div style={{ fontFamily: fonts.title, fontSize: 30, fontWeight: 800, color: COLORS.accent, margin: "8px 0 6px" }}>
+          {d.kcal}
+          <span style={{ fontSize: 12, fontWeight: 600, color: COLORS.textLight, marginLeft: 4 }}>大卡</span>
+        </div>
+        {row("蛋白质", d.protein, "#C0625A")}
+        {row("碳水", d.carbs, COLORS.blue)}
+        {row("脂肪", d.fat, "#C4A040")}
+      </div>
+    );
+  };
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px", color: COLORS.text }}>{title}</h2>
-        <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0 }}>{subtitle}</p>
+        <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px" }}>饮食标准</h2>
+        <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0 }}>维持体重约 1900 到 2000 大卡 · 每天少吃 500 左右 · 一周约减 0.4 到 0.5kg</p>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {meals.map((m, i) => (
-          <div
-            key={i}
-            style={{
-              background: m.highlight ? `linear-gradient(135deg, ${accent}08, ${accent}15)` : COLORS.card,
-              borderRadius: 16,
-              padding: "16px 18px",
-              boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-              border: m.highlight ? `1.5px solid ${accent}30` : `1px solid ${COLORS.border}`,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: accent,
-                  background: `${accent}15`,
-                  padding: "4px 10px",
-                  borderRadius: 8,
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {m.time}
-              </div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: COLORS.text }}>{m.meal}</div>
-              <div style={{ fontSize: 9, color: COLORS.textLight, fontWeight: 600, letterSpacing: 2, marginLeft: "auto" }}>{m.tag}</div>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {m.items.map((item, j) => (
-                <div key={j} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <CatBadge cat={item.cat} />
-                  <span style={{ flex: 1, fontSize: 13, color: COLORS.text }}>{item.name}</span>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: COLORS.textSec, whiteSpace: "nowrap" }}>{item.amount}</span>
-                </div>
-              ))}
-            </div>
-
-            {m.note && (
-              <div
-                style={{
-                  marginTop: 10,
-                  padding: "8px 12px",
-                  background: `${accent}10`,
-                  borderRadius: 8,
-                  fontSize: 11,
-                  color: accent,
-                  fontWeight: 600,
-                  lineHeight: 1.5,
-                }}
-              >
-                💡 {m.note}
-              </div>
-            )}
+      <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+        {box("train")}
+        {box("rest")}
+      </div>
+      <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+        <div style={{ ...card, flex: 1, textAlign: "center" }}>
+          <div style={{ fontSize: 11, color: COLORS.textLight, fontWeight: 600 }}>纤维</div>
+          <div style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 800, color: COLORS.green }}>{DIET_STANDARD.fiber}g</div>
+        </div>
+        <div style={{ ...card, flex: 1, textAlign: "center" }}>
+          <div style={{ fontSize: 11, color: COLORS.textLight, fontWeight: 600 }}>喝水</div>
+          <div style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 800, color: COLORS.blue }}>10 / 8 杯</div>
+          <div style={{ fontSize: 10.5, color: COLORS.textLight }}>训练日 / 休息日</div>
+        </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {DIET_STANDARD.rules.map((r, i) => (
+          <div key={i} style={card}>
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>{r.title}</div>
+            <div style={{ fontSize: 13, color: COLORS.textSec, lineHeight: 1.7 }}>{r.text}</div>
           </div>
         ))}
+      </div>
+      <div style={{ fontSize: 11.5, color: COLORS.textLight, marginTop: 12, lineHeight: 1.6, textAlign: "center" }}>
+        热量都是估算，差一两百不用在意。具体吃了多少，在「每日打卡」里拍照记录。
       </div>
     </div>
   );
 }
 
 function TrainingView() {
+  const today = schedForDate(ymd(new Date())).day;
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px" }}>力量训练动作</h2>
-        <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0 }}>每个动作组间休息 60-90 秒 · 根据 PT 指导调整重量</p>
+        <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px" }}>训练动作</h2>
+        <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0, lineHeight: 1.6 }}>
+          13:30 开始 · 先热身 5 分钟 · 先力量后爬坡 · 组间休息 60 到 90 秒。所有组都能做满上限次数，下次加重：下肢 2.5kg，上肢 1kg。蓝字是缺器材时的替代。
+        </p>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        {trainingDetails.map((day, i) => (
-          <div
-            key={i}
-            style={{
-              background: COLORS.card,
-              borderRadius: 16,
-              overflow: "hidden",
-              boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-            }}
-          >
-            <div
-              style={{
-                background: `linear-gradient(135deg, ${COLORS.accent}, ${COLORS.accent}DD)`,
-                padding: "12px 18px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <span style={{ color: "#fff", fontWeight: 700, fontSize: 15 }}>{day.day} · {day.title}</span>
-            </div>
-            <div style={{ padding: "12px 18px" }}>
-              {(() => {
-                let n = 0;
-                return day.exercises.map((ex, j) => {
+        {trainingDetails.map((day, i) => {
+          const isCardio = day.exercises.length === 0;
+          const head = isCardio ? COLORS.green : COLORS.accent;
+          let n = 0;
+          return (
+            <div key={i} style={{ background: COLORS.card, borderRadius: 16, overflow: "hidden", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", outline: day.day === today ? `2px solid ${head}` : "none" }}>
+              <div style={{ background: `linear-gradient(135deg, ${head}, ${head}DD)`, padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <span style={{ color: "#fff", fontWeight: 700, fontSize: 15 }}>{day.day} · {day.title}</span>
+                {day.day === today && <span style={{ color: "#fff", fontSize: 11, fontWeight: 700, background: "rgba(255,255,255,0.22)", padding: "2px 8px", borderRadius: 20 }}>今天</span>}
+              </div>
+              <div style={{ padding: "6px 18px 14px" }}>
+                {day.exercises.map((ex, j) => {
                   if (ex.section) {
                     return (
-                      <div
-                        key={j}
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 700,
-                          color: COLORS.textSec,
-                          letterSpacing: 1,
-                          padding: "12px 0 6px",
-                          marginTop: j === 0 ? 0 : 6,
-                        }}
-                      >
+                      <div key={j} style={{ fontSize: 11, fontWeight: 700, color: COLORS.textSec, letterSpacing: 1, padding: "12px 0 4px" }}>
                         {ex.section}
                       </div>
                     );
                   }
                   n += 1;
                   return (
-                    <div
-                      key={j}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        padding: "10px 0",
-                        borderBottom: j < day.exercises.length - 1 ? `1px solid ${COLORS.divider}` : "none",
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <span
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: "50%",
-                            background: COLORS.accentSoft,
-                            color: COLORS.accent,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: 11,
-                            fontWeight: 700,
-                            flexShrink: 0,
-                          }}
-                        >
-                          {n}
-                        </span>
-                        <span style={{ fontSize: 13, color: COLORS.text }}>{ex.name}</span>
+                    <div key={j} style={{ padding: "10px 0", borderBottom: `1px solid ${COLORS.divider}` }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                          <span style={{ width: 22, height: 22, borderRadius: "50%", background: COLORS.accentSoft, color: COLORS.accent, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>{n}</span>
+                          <span style={{ fontSize: 13.5, fontWeight: 600, color: COLORS.text }}>{ex.name}</span>
+                        </div>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: COLORS.accent, whiteSpace: "nowrap" }}>{ex.sets}</span>
                       </div>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: COLORS.accent, whiteSpace: "nowrap", marginLeft: 10 }}>{ex.sets}</span>
+                      {ex.cue && <div style={{ fontSize: 12, color: COLORS.textSec, margin: "4px 0 0 32px", lineHeight: 1.55 }}>{ex.cue}</div>}
+                      {ex.alt && <div style={{ fontSize: 12, color: COLORS.blue, margin: "3px 0 0 32px", lineHeight: 1.55 }}>{ex.alt}</div>}
                     </div>
                   );
-                });
-              })()}
-            </div>
-          </div>
-        ))}
-
-        {/* Cardio days */}
-        <div
-          style={{
-            background: COLORS.card,
-            borderRadius: 16,
-            overflow: "hidden",
-            boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-          }}
-        >
-          <div
-            style={{
-              background: `linear-gradient(135deg, ${COLORS.green}, ${COLORS.green}DD)`,
-              padding: "12px 18px",
-            }}
-          >
-            <span style={{ color: "#fff", fontWeight: 700, fontSize: 15 }}>周二 & 周五 · 低强度有氧 LISS</span>
-          </div>
-          <div style={{ padding: "16px 18px" }}>
-            {[
-              { label: "方式", value: "快走 / 椭圆机 / 骑车（任选）" },
-              { label: "时长", value: "40 分钟" },
-              { label: "心率", value: "≈ 130 bpm（能聊天的强度）" },
-              { label: "注意", value: "不做 HIIT，避免皮质醇升高" },
-            ].map((r, j) => (
-              <div
-                key={j}
-                style={{
-                  display: "flex",
-                  gap: 12,
-                  padding: "8px 0",
-                  borderBottom: j < 3 ? `1px solid ${COLORS.divider}` : "none",
-                }}
-              >
-                <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.green, minWidth: 40 }}>{r.label}</span>
-                <span style={{ fontSize: 13, color: COLORS.text }}>{r.value}</span>
+                })}
+                {day.cardio && (
+                  <div style={{ marginTop: 12, background: COLORS.greenSoft, borderRadius: 12, padding: "10px 12px" }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.green }}>{day.cardio.title}</div>
+                    <div style={{ fontSize: 12.5, color: COLORS.text, marginTop: 3, lineHeight: 1.6 }}>{day.cardio.detail}</div>
+                    <div style={{ fontSize: 11.5, color: COLORS.textSec, marginTop: 3 }}>燃脂心率 {FAT_BURN_HR} · 不扒扶手 · 脚掌全落地</div>
+                  </div>
+                )}
               </div>
-            ))}
-          </div>
+            </div>
+          );
+        })}
+        <div style={{ background: COLORS.card, borderRadius: 16, padding: "14px 18px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", fontSize: 12.5, color: COLORS.textSec, lineHeight: 1.7 }}>
+          <b style={{ color: COLORS.text }}>周四、周日休息。</b> 喘到说不出话、头晕、膝盖或腰疼、动作变形，马上降坡度降速度。
         </div>
       </div>
     </div>
@@ -790,39 +637,44 @@ function RelaxView() {
 function NotesView() {
   const notes = [
     {
-      icon: "🍚",
-      title: "每周一次补碳日",
-      content: "选一天力量日（建议周六），把碳水拉到接近正常水平：米饭吃够 + 加水果。注意是「干净的高碳水」——主食、水果可以多，但油和糖照常控制，不是放纵吃垃圾（油脂会抵消补碳的作用）。目的是重置瘦素和皮质醇，对你这种对低碳水敏感的体质是保护，避免重蹈上次睡不着的覆辙。",
+      icon: "🕐",
+      title: "什么时候去练",
+      content: "深水埗 chocoZAP 24 小时开，建议 13:30 开始。中午到下午人少，跑步机不用抢，离睡觉也远。高强度的爬坡间歇最晚在睡前 3 到 4 小时结束；真要晚上去，就做周三那种稳态爬坡，坡度降到 8 到 10。",
+    },
+    {
+      icon: "⛰️",
+      title: "爬坡要点",
+      content: `不扒扶手，不踮脚尖，脚掌整个落地，身体从脚踝往前倾。燃脂心率 ${FAT_BURN_HR}，最舒服是 130 到 140，也就是微喘还能说短句。间歇冲到 150 左右没关系，降回来时让心率回到 140 以下。`,
     },
     {
       icon: "🌙",
       title: "睡眠保护",
-      content: "碳水集中在训练后（约 17:30）吃，帮助夜间血清素和褪黑素分泌。如仍有入睡困难，睡前加餐加半根香蕉。目标 23:00 前入睡。",
+      content: "碳水的大头放在练完那一餐和晚饭；咖啡因放在下午两点前；目标 23:00 前入睡。",
     },
     {
       icon: "⚖️",
-      title: "称重记录",
-      content: "头两周认真用食物秤。米饭称熟重，肉类称生重。建立对份量的直觉后可以目测。每天早起空腹称体重，看周均值趋势，不要纠结单日波动。",
+      title: "称重",
+      content: "每周五早上称一次：起床上完厕所，没吃没喝，穿差不多的衣服。体脂秤受身体水分影响大，单次读数别当真，看三周平均往哪走。",
     },
     {
-      icon: "🍳",
-      title: "烹饪技巧",
-      content: "用喷油壶控制油量（每次 3-5ml）。调味料随意用：生抽、醋、辣椒粉、花椒、蒜，热量极低。主要控制油和糖。",
+      icon: "🔧",
+      title: "什么时候调整",
+      content: "连续三周平均值都没往下走，才调一次，每次只动一点：每天少吃 100 大卡，或者每天多走 2000 步，二选一。体重涨了一点但训练重量也在涨，先别动。",
     },
     {
       icon: "⚠️",
-      title: "皮质醇监控",
-      content: "如果出现：连续 2-3 天入睡困难、情绪明显烦躁、训练表现突然下降——立即加回碳水（每餐 50g 米饭），减少训练频率。不要硬撑。",
+      title: "先停一停的信号",
+      content: "连续三晚睡不好，或者白天一直很累、训练重量一直往下掉：先把周三和周六的爬坡换成散步，再看看这几天是不是吃得太少。休息一两天不会前功尽弃。",
+    },
+    {
+      icon: "🥦",
+      title: "肠道",
+      content: "纤维 25g、水喝够、油别压太低。便血、肚子疼得厉害，或者调整两周后还是三四天不排便、肚子胀，就去看医生。",
     },
     {
       icon: "📊",
       title: "合理预期",
-      content: "每周减 0.4-0.5kg 脂肪是健康速度。两个月目标 3-5kg 纯脂肪。体态变化（塑形效果）会比秤上的数字更显著。",
-    },
-    {
-      icon: "💬",
-      title: "与 PT 沟通",
-      content: "把这份计划带给教练看，让他根据你的实际训练水平调整动作和重量。训练动作仅供参考，以教练指导为准。",
+      content: "每周减 0.4 到 0.5kg 是健康速度。体态变化往往比秤上的数字更早出现。",
     },
   ];
 
@@ -830,7 +682,7 @@ function NotesView() {
     <div>
       <div style={{ marginBottom: 16 }}>
         <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px" }}>注意事项</h2>
-        <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0 }}>执行过程中的关键提醒</p>
+        <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0 }}>新爬坡计划的关键提醒</p>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {notes.map((n, i) => (
@@ -860,7 +712,6 @@ function NotesView() {
    数据通过 artifact 持久存储保存，刷新不丢，只有你看得到
    ============================================================ */
 
-const WATER_GOAL = 8; // 每日目标杯数
 const ML_PER_CUP = 250; // 每杯约 250ml
 
 // —— 日期工具 ——
@@ -925,20 +776,24 @@ function formatShortDate(dateStr) {
   return `${date.getMonth() + 1}月${date.getDate()}日`;
 }
 function trainingPreviewForSchedule(sched) {
-  if (sched.type === "cardio") return ["快走 / 椭圆机 / 骑车", "保持舒适节奏，心率约 130"];
+  if (sched.type === "cardio") return ["稳态爬坡 40 分钟", `心率 ${FAT_BURN_HR}`, "累了就走一万步"];
   if (sched.type === "rest") return ["完全休息", "让身体充分恢复"];
   const detail = trainingDetails.find((item) => item.day === sched.day);
   return detail ? detail.exercises.filter((item) => item.name).slice(0, 3).map((item) => item.name) : [];
 }
 
 // —— 打卡判定 ——
+// 喝水目标：训练日 10 杯，休息日 8 杯
+function waterGoalFor(dateStr) {
+  return schedForDate(dateStr).type === "rest" ? 8 : 10;
+}
 function emptyDay() {
   return { meals: { breakfast: false, lunch: false, dinner: false }, notes: {}, water: 0, trainingDone: false };
 }
 function dayQualifies(rec, dateStr) {
   const sched = schedForDate(dateStr);
   const trainingOK = sched.type === "rest" ? true : !!(rec && rec.trainingDone);
-  const waterOK = (rec && rec.water ? rec.water : 0) >= WATER_GOAL;
+  const waterOK = (rec && rec.water ? rec.water : 0) >= waterGoalFor(dateStr);
   return trainingOK && waterOK;
 }
 function hasAnyData(rec) {
@@ -1025,6 +880,23 @@ async function getAccessToken() {
   const { data } = await supabase.auth.getSession();
   return data && data.session ? data.session.access_token : "";
 }
+// 食物贴纸存在 MemFire 私有存储桶 food-stickers 里，每个人只能读写自己的文件夹
+const stickerStore = {
+  uid: null,
+  async upload(name, blob) {
+    if (!this.uid) return null;
+    const path = `${this.uid}/${name}`;
+    const { error } = await supabase.storage.from("food-stickers").upload(path, blob, { contentType: blob.type, upsert: true });
+    return error ? null : path;
+  },
+  async urls(paths) {
+    const { data, error } = await supabase.storage.from("food-stickers").createSignedUrls(paths, 7 * 24 * 3600);
+    return error ? [] : data;
+  },
+  async remove(paths) {
+    await supabase.storage.from("food-stickers").remove(paths);
+  },
+};
 // 训练日 1500 大卡、休息日 1350 大卡
 function kcalTargetFor(sched) {
   return sched && sched.type === "rest" ? 1350 : 1500;
@@ -1298,15 +1170,15 @@ function StatBox({ label, value, unit, tone }) {
   );
 }
 
-function WeightTooltip({ active, payload, label }) {
+function WeightTooltip({ active, payload, label, unit = "kg" }) {
   if (!active || !payload || !payload.length) return null;
-  const w = payload.find((p) => p.dataKey === "weight");
-  const a = payload.find((p) => p.dataKey === "avg");
+  const w = payload.find((p) => p.name === "weight");
+  const a = payload.find((p) => p.name === "avg");
   return (
     <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "8px 12px", fontSize: 12, boxShadow: "0 2px 10px rgba(0,0,0,0.08)" }}>
       <div style={{ fontWeight: 700, marginBottom: 4, color: COLORS.text }}>{label}</div>
-      {w && <div style={{ color: COLORS.blue }}>每日 {w.value}kg</div>}
-      {a && <div style={{ color: COLORS.accent }}>均值 {a.value}kg</div>}
+      {w && w.value != null && <div style={{ color: COLORS.blue }}>当周 {w.value}{unit}</div>}
+      {a && a.value != null && <div style={{ color: COLORS.accent }}>三周平均 {a.value}{unit}</div>}
     </div>
   );
 }
@@ -1314,6 +1186,7 @@ function WeightTooltip({ active, payload, label }) {
 /* ---------------- 每日打卡 ---------------- */
 function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenTraining }) {
   const today = ymd(new Date());
+  const WATER_GOAL = waterGoalFor(today);
   const rec = checkins[today] || emptyDay();
   const sched = schedForDate(today);
   const isRest = sched.type === "rest";
@@ -1644,6 +1517,7 @@ function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenT
         target={kcalTargetFor(sched)}
         carbTarget={carbTargetFor(sched)}
         getToken={getAccessToken}
+        store={stickerStore}
         isPastDay={false}
       />
 
@@ -1742,6 +1616,7 @@ function CalendarBlock({ checkins, todayKey, menstrual, onMenstrualChange }) {
   const selectedIsFuture = parseYmd(selected) > todayDate;
   const selectedHasData = hasAnyData(selRec) || selSched.type === "rest" || selectedIsMenstrual;
   const selectedWater = (selRec && selRec.water) || 0;
+  const WATER_GOAL = waterGoalFor(selected);
   const gapDate = findSingleDayGap(menstrual.days, todayKey);
 
   const toggleMenstrualDate = (dateStr) => {
@@ -2090,7 +1965,7 @@ function CalendarBlock({ checkins, todayKey, menstrual, onMenstrualChange }) {
         )}
         {selRec && selRec.foods && selRec.foods.length > 0 && (
           <div style={{ marginTop: 12 }}>
-            <FoodJar key={selected} foods={selRec.foods} target={kcalTargetFor(selSched)} height={280} />
+            <FoodJar key={selected} foods={selRec.foods} target={kcalTargetFor(selSched)} store={stickerStore} />
           </div>
         )}
       </div>
@@ -2099,32 +1974,99 @@ function CalendarBlock({ checkins, todayKey, menstrual, onMenstrualChange }) {
 }
 
 /* ---------------- 体重记录 ---------------- */
+// 体重数据兼容旧格式：旧的是 { 日期: 体重 }，新的是 { 日期: { w: 体重, bf: 体脂率 } }
+function wOf(v) {
+  return typeof v === "number" ? v : v && typeof v.w === "number" ? v.w : null;
+}
+function bfOf(v) {
+  return v && typeof v === "object" && typeof v.bf === "number" ? v.bf : null;
+}
+function weekStartKey(dateStr) {
+  const d = parseYmd(dateStr);
+  return ymd(addDays(d, -((d.getDay() + 6) % 7)));
+}
+const r1w = (n) => Math.round(n * 10) / 10;
+
 function WeightView({ weights, onChange }) {
   const today = ymd(new Date());
+  const isFriday = new Date().getDay() === 5;
   const [date, setDate] = useState(today);
   const [val, setVal] = useState("");
+  const [bf, setBf] = useState("");
   const [editKey, setEditKey] = useState(null);
-  const [editVal, setEditVal] = useState("");
   const [confirmDel, setConfirmDel] = useState(null);
+  const [mode, setMode] = useState("w");
 
-  const keys = Object.keys(weights).sort();
-  const entries = keys.map((k) => ({ date: k, weight: weights[k] }));
+  const entries = Object.keys(weights)
+    .sort()
+    .map((k) => ({ date: k, w: wOf(weights[k]), bf: bfOf(weights[k]) }))
+    .filter((e) => e.w != null);
+
+  // 按周合并：同一周多次记录取平均（以前每天称的数据也会合成一个点）
+  const weekMap = {};
+  entries.forEach((e) => {
+    const k = weekStartKey(e.date);
+    (weekMap[k] = weekMap[k] || []).push(e);
+  });
+  const weeks = Object.keys(weekMap)
+    .sort()
+    .map((k) => {
+      const list = weekMap[k];
+      const ws = list.map((x) => x.w);
+      const bfs = list.map((x) => x.bf).filter((x) => x != null);
+      const last = parseYmd(list[list.length - 1].date);
+      return {
+        key: k,
+        label: `${last.getMonth() + 1}/${last.getDate()}`,
+        w: r1w(ws.reduce((a, x) => a + x, 0) / ws.length),
+        bf: bfs.length ? r1w(bfs.reduce((a, x) => a + x, 0) / bfs.length) : null,
+      };
+    });
+  const chartData = weeks.map((wk, i) => {
+    const win = weeks.slice(Math.max(0, i - 2), i + 1);
+    const bfWin = win.map((x) => x.bf).filter((x) => x != null);
+    return {
+      label: wk.label,
+      weight: wk.w,
+      avg: r1w(win.reduce((a, x) => a + x.w, 0) / win.length),
+      bf: wk.bf,
+      bfAvg: bfWin.length ? r1w(bfWin.reduce((a, x) => a + x, 0) / bfWin.length) : null,
+    };
+  });
+  const last3 = weeks.slice(-3);
+  const avg3 = last3.length ? r1w(last3.reduce((a, x) => a + x.w, 0) / last3.length) : null;
+  const bf3list = last3.map((x) => x.bf).filter((x) => x != null);
+  const bf3 = bf3list.length ? r1w(bf3list.reduce((a, x) => a + x, 0) / bf3list.length) : null;
+  const prev3 = weeks.slice(-6, -3);
+  const prevAvg = prev3.length === 3 ? r1w(prev3.reduce((a, x) => a + x.w, 0) / 3) : null;
+  const trend = avg3 != null && prevAvg != null ? r1w(avg3 - prevAvg) : null;
+
+  const nextFri = (() => {
+    const d = new Date();
+    const add = (5 - d.getDay() + 7) % 7;
+    const n = addDays(d, add);
+    return `${n.getMonth() + 1}月${n.getDate()}日`;
+  })();
 
   const save = () => {
-    const num = parseFloat(val);
-    if (isNaN(num) || num <= 0) return;
-    onChange({ ...weights, [date]: Math.round(num * 10) / 10 });
+    const w = parseFloat(val);
+    if (isNaN(w) || w <= 0) return;
+    const b = parseFloat(bf);
+    const next = { ...weights };
+    if (editKey && editKey !== date) delete next[editKey];
+    next[date] = isNaN(b) ? { w: r1w(w) } : { w: r1w(w), bf: r1w(b) };
+    onChange(next);
     setVal("");
+    setBf("");
     setDate(today);
-  };
-  const saveEdit = (k) => {
-    const num = parseFloat(editVal);
-    if (isNaN(num) || num <= 0) {
-      setEditKey(null);
-      return;
-    }
-    onChange({ ...weights, [k]: Math.round(num * 10) / 10 });
     setEditKey(null);
+  };
+  const startEdit = (e) => {
+    setEditKey(e.date);
+    setDate(e.date);
+    setVal(String(e.w));
+    setBf(e.bf != null ? String(e.bf) : "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const del = (k) => {
     const next = { ...weights };
@@ -2133,37 +2075,38 @@ function WeightView({ weights, onChange }) {
     setConfirmDel(null);
   };
 
-  const chartData = entries.map((e) => {
-    const dEnd = parseYmd(e.date);
-    const windowStart = addDays(dEnd, -6);
-    const inWindow = entries.filter((x) => {
-      const dx = parseYmd(x.date);
-      return dx >= windowStart && dx <= dEnd;
-    });
-    const avg = inWindow.reduce((s, x) => s + x.weight, 0) / inWindow.length;
-    return { date: e.date, label: `${dEnd.getMonth() + 1}/${dEnd.getDate()}`, weight: e.weight, avg: Math.round(avg * 100) / 100 };
+  const showBf = mode === "bf";
+  const series = chartData.filter((d) => (showBf ? d.bf != null : true));
+  const vals = series.map((d) => (showBf ? d.bf : d.weight));
+  const yMin = vals.length ? Math.floor(Math.min(...vals) - 1) : 50;
+  const yMax = vals.length ? Math.ceil(Math.max(...vals) + 1) : 70;
+  const segBtn = (on) => ({
+    flex: 1,
+    height: 36,
+    borderRadius: 10,
+    border: "none",
+    fontWeight: 700,
+    fontSize: 13,
+    cursor: "pointer",
+    fontFamily: fonts.body,
+    background: on ? COLORS.accent : COLORS.accentSoft,
+    color: on ? "#fff" : COLORS.accent,
   });
-
-  const latest = entries.length ? entries[entries.length - 1].weight : null;
-  const first = entries.length ? entries[0].weight : null;
-  const delta = latest != null && first != null ? Math.round((latest - first) * 10) / 10 : null;
-
-  const ws = entries.map((e) => e.weight);
-  const yMin = ws.length ? Math.floor(Math.min(...ws) - 1) : 50;
-  const yMax = ws.length ? Math.ceil(Math.max(...ws) + 1) : 70;
 
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
-        <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px" }}>体重记录</h2>
-        <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0 }}>每天早起空腹称一次 · 看趋势线，别纠结单日</p>
+        <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px" }}>每周称一次</h2>
+        <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0 }}>
+          {isFriday ? "今天周五，是称重日。" : `下次称重：${nextFri} 周五早上。其他日子不用上秤。`}
+        </p>
       </div>
 
-      {latest != null && (
+      {avg3 != null && (
         <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
-          <StatBox label="当前体重" value={`${latest}`} unit="kg" />
-          <StatBox label="较起始" value={delta > 0 ? `+${delta}` : `${delta}`} unit="kg" tone={delta < 0 ? "down" : delta > 0 ? "up" : "flat"} />
-          <StatBox label="记录天数" value={`${entries.length}`} unit="天" />
+          <StatBox label="三周平均体重" value={`${avg3}`} unit="kg" />
+          <StatBox label="三周平均体脂" value={bf3 != null ? `${bf3}` : "未记"} unit={bf3 != null ? "%" : ""} />
+          <StatBox label="比前三周" value={trend == null ? "数据不够" : trend > 0 ? `+${trend}` : `${trend}`} unit={trend == null ? "" : "kg"} tone={trend == null ? "flat" : trend < 0 ? "down" : trend > 0 ? "up" : "flat"} />
         </div>
       )}
 
@@ -2173,86 +2116,85 @@ function WeightView({ weights, onChange }) {
             <label style={inputLabel}>日期</label>
             <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} style={inputBox} />
           </div>
-          <div style={{ flex: "1 1 110px", minWidth: 0 }}>
+          <div style={{ flex: "1 1 90px", minWidth: 0 }}>
             <label style={inputLabel}>体重 (kg)</label>
-            <input type="number" inputMode="decimal" step="0.1" value={val} onChange={(e) => setVal(e.target.value)} placeholder="例如 67.2" style={inputBox} />
+            <input type="number" inputMode="decimal" step="0.1" value={val} onChange={(e) => setVal(e.target.value)} placeholder="67.2" style={inputBox} />
           </div>
+          <div style={{ flex: "1 1 90px", minWidth: 0 }}>
+            <label style={inputLabel}>体脂率 (%)</label>
+            <input type="number" inputMode="decimal" step="0.1" value={bf} onChange={(e) => setBf(e.target.value)} placeholder="可不填" style={inputBox} />
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
           <button
             onClick={save}
             disabled={!val}
-            style={{
-              flex: "0 0 auto",
-              padding: "0 20px",
-              height: 42,
-              borderRadius: 12,
-              border: "none",
-              background: val ? COLORS.accent : COLORS.accentLight,
-              color: "#fff",
-              fontWeight: 700,
-              fontSize: 14,
-              cursor: val ? "pointer" : "default",
-              fontFamily: fonts.body,
-            }}
+            style={{ flex: 1, height: 42, borderRadius: 12, border: "none", background: val ? COLORS.accent : COLORS.accentLight, color: "#fff", fontWeight: 700, fontSize: 14, cursor: val ? "pointer" : "default", fontFamily: fonts.body }}
           >
-            保存
+            {editKey ? "保存修改" : "保存这周的数"}
           </button>
+          {editKey && (
+            <button onClick={() => { setEditKey(null); setVal(""); setBf(""); setDate(today); }} style={{ ...ghostBtn, height: 42, padding: "0 16px" }}>
+              取消
+            </button>
+          )}
         </div>
-        {weights[date] != null && (
-          <div style={{ fontSize: 11.5, color: COLORS.textLight, marginTop: 8 }}>这天已有记录 {weights[date]}kg，保存会覆盖。</div>
+        {!editKey && weights[date] != null && (
+          <div style={{ fontSize: 11.5, color: COLORS.textLight, marginTop: 8 }}>这天已有记录，保存会覆盖。</div>
         )}
+        <div style={{ fontSize: 11.5, color: COLORS.textLight, marginTop: 8, lineHeight: 1.6 }}>
+          起床上完厕所，没吃没喝，穿差不多的衣服。体脂秤受身体水分影响大，单次读数别当真。
+        </div>
       </div>
 
       {chartData.length >= 2 ? (
-        <div style={{ background: COLORS.card, borderRadius: 16, padding: "18px 10px 10px 0", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", marginBottom: 16 }}>
-          <div style={{ display: "flex", gap: 16, padding: "0 0 8px 18px", fontSize: 11, color: COLORS.textSec }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ width: 14, height: 2, background: "#9CC0DE", display: "inline-block" }} />每日
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ width: 14, height: 3, background: COLORS.accent, display: "inline-block", borderRadius: 2 }} />7 天均值
-            </span>
+        <div style={{ background: COLORS.card, borderRadius: 16, padding: "14px 10px 10px 0", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", marginBottom: 16 }}>
+          <div style={{ display: "flex", gap: 8, padding: "0 8px 10px 18px" }}>
+            <button onClick={() => setMode("w")} style={segBtn(!showBf)}>体重</button>
+            <button onClick={() => setMode("bf")} style={segBtn(showBf)}>体脂率</button>
           </div>
-          <ResponsiveContainer width="100%" height={230}>
-            <LineChart data={chartData} margin={{ top: 6, right: 16, bottom: 0, left: -12 }}>
-              <CartesianGrid stroke={COLORS.divider} vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: COLORS.textLight }} axisLine={{ stroke: COLORS.border }} tickLine={false} minTickGap={20} />
-              <YAxis domain={[yMin, yMax]} tick={{ fontSize: 10, fill: COLORS.textLight }} axisLine={false} tickLine={false} width={36} />
-              <Tooltip content={<WeightTooltip />} />
-              <Line type="monotone" dataKey="weight" stroke="#9CC0DE" strokeWidth={2} dot={{ r: 2.5, fill: "#9CC0DE", strokeWidth: 0 }} activeDot={{ r: 4 }} />
-              <Line type="monotone" dataKey="avg" stroke={COLORS.accent} strokeWidth={2.6} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
+          {series.length >= 2 ? (
+            <>
+              <div style={{ display: "flex", gap: 16, padding: "0 0 8px 18px", fontSize: 11, color: COLORS.textSec }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ width: 14, height: 2, background: "#9CC0DE", display: "inline-block" }} />每周
+                </span>
+                <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ width: 14, height: 3, background: COLORS.accent, display: "inline-block", borderRadius: 2 }} />三周平均
+                </span>
+              </div>
+              <ResponsiveContainer width="100%" height={220}>
+                <LineChart data={series} margin={{ top: 6, right: 16, bottom: 0, left: -12 }}>
+                  <CartesianGrid stroke={COLORS.divider} vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: COLORS.textLight }} axisLine={{ stroke: COLORS.border }} tickLine={false} minTickGap={20} />
+                  <YAxis domain={[yMin, yMax]} tick={{ fontSize: 10, fill: COLORS.textLight }} axisLine={false} tickLine={false} width={36} />
+                  <Tooltip content={<WeightTooltip unit={showBf ? "%" : "kg"} />} />
+                  <Line type="monotone" dataKey={showBf ? "bf" : "weight"} name="weight" stroke="#9CC0DE" strokeWidth={2} dot={{ r: 3, fill: "#9CC0DE", strokeWidth: 0 }} activeDot={{ r: 4 }} />
+                  <Line type="monotone" dataKey={showBf ? "bfAvg" : "avg"} name="avg" stroke={COLORS.accent} strokeWidth={2.6} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </>
+          ) : (
+            <div style={{ fontSize: 12.5, color: COLORS.textLight, padding: "10px 18px 14px" }}>体脂记满两周就能看到折线。</div>
+          )}
         </div>
       ) : chartData.length === 1 ? (
-        <div style={emptyCard}>已经记了 1 天 · 再记一天就能看到趋势线了。</div>
+        <div style={emptyCard}>已经记了 1 周 · 再记一周就能看到折线了。</div>
       ) : null}
+
+      <div style={{ background: COLORS.card, borderRadius: 16, padding: "14px 18px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", marginBottom: 16, fontSize: 12.5, color: COLORS.textSec, lineHeight: 1.7 }}>
+        <b style={{ color: COLORS.text }}>调整规则：</b>连续三周平均值都没往下走，才调一次。每次只动一点：每天少吃 100 大卡，或者每天多走 2000 步，二选一。
+      </div>
 
       <SectionLabel>历史记录</SectionLabel>
       {entries.length === 0 ? (
-        <div style={emptyCard}>还没有记录。早上空腹称一下，填进去就开始画线了。</div>
+        <div style={emptyCard}>还没有记录。周五早上称一下，填进去就开始画线了。</div>
       ) : (
         <div style={{ background: COLORS.card, borderRadius: 16, boxShadow: "0 1px 4px rgba(0,0,0,0.04)", overflow: "hidden" }}>
           {[...entries].reverse().map((e, i, arr) => (
-            <div
-              key={e.date}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: i < arr.length - 1 ? `1px solid ${COLORS.divider}` : "none" }}
-            >
+            <div key={e.date} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: i < arr.length - 1 ? `1px solid ${COLORS.divider}` : "none" }}>
               <span style={{ fontSize: 13, color: COLORS.textSec, minWidth: 78 }}>{e.date.replace(/-/g, "/")}</span>
-              {editKey === e.date ? (
-                <>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.1"
-                    value={editVal}
-                    onChange={(ev) => setEditVal(ev.target.value)}
-                    autoFocus
-                    style={{ ...inputBox, width: 90, height: 34 }}
-                  />
-                  <button onClick={() => saveEdit(e.date)} style={miniBtn(COLORS.green)}>保存</button>
-                  <button onClick={() => setEditKey(null)} style={miniBtn(COLORS.textLight)}>取消</button>
-                </>
-              ) : confirmDel === e.date ? (
+              {confirmDel === e.date ? (
                 <>
                   <span style={{ flex: 1, fontSize: 13, color: COLORS.accent }}>确认删除？</span>
                   <button onClick={() => del(e.date)} style={miniBtn("#C0625A")}>删除</button>
@@ -2261,10 +2203,11 @@ function WeightView({ weights, onChange }) {
               ) : (
                 <>
                   <span style={{ flex: 1, fontSize: 15, fontWeight: 700, fontFamily: fonts.title }}>
-                    {e.weight}
+                    {e.w}
                     <span style={{ fontSize: 12, fontWeight: 400, color: COLORS.textLight, marginLeft: 2 }}>kg</span>
+                    {e.bf != null && <span style={{ fontSize: 12, fontWeight: 600, color: COLORS.textSec, marginLeft: 8 }}>{e.bf}%</span>}
                   </span>
-                  <button onClick={() => { setEditKey(e.date); setEditVal(String(e.weight)); }} style={ghostBtn}>改</button>
+                  <button onClick={() => startEdit(e)} style={ghostBtn}>改</button>
                   <button onClick={() => setConfirmDel(e.date)} style={ghostBtn}>删</button>
                 </>
               )}
@@ -2273,7 +2216,7 @@ function WeightView({ weights, onChange }) {
         </div>
       )}
       <div style={{ fontSize: 11.5, color: COLORS.textLight, marginTop: 12, lineHeight: 1.6, textAlign: "center" }}>
-        橙线是 7 天均值，体重每天会有水分波动，看这条更准。
+        以前每天记的数据也保留着，图上按周合并成一个点。
       </div>
     </div>
   );
