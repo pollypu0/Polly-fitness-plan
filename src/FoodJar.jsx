@@ -845,6 +845,14 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
   const [photo, setPhoto] = useState(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
+  const [busyStart, setBusyStart] = useState(0);
+  const [, setSec] = useState(0);
+  useEffect(() => {
+    if (!busy) return undefined;
+    const t = setInterval(() => setSec((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
+  const busyLabel = busy ? `${busy} ${Math.max(0, Math.round((Date.now() - busyStart) / 1000))} 秒` : "";
   const [err, setErr] = useState("");
   const [draft, setDraft] = useState(null);
   const [editId, setEditId] = useState(null);
@@ -890,6 +898,7 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
   };
 
   const analyze = async () => {
+    setBusyStart(Date.now());
     setBusy("正在认食物…");
     setErr("");
     try {
@@ -958,6 +967,7 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
     });
 
   const confirm = async () => {
+    setBusyStart(Date.now());
     setBusy("正在放进罐子…");
     const t = nowHHMM();
     const ready = draft.items.filter((it) => String(it.name || "").trim());
@@ -1160,7 +1170,7 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
               onClick={analyze}
               disabled={!!busy || (mode === "text" && !note.trim())}
             >
-              {busy || "开始识别"}
+              {busyLabel || "开始识别"}
             </button>
           </div>
         </div>
@@ -1202,7 +1212,7 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
               不要了
             </button>
             <button style={{ ...btn(true), flex: 2, opacity: draft.items.length && !busy ? 1 : 0.6 }} disabled={!draft.items.length || !!busy} onClick={confirm}>
-              {busy || "放进罐子"}
+              {busyLabel || "放进罐子"}
             </button>
           </div>
         </div>
