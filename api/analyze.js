@@ -1,9 +1,9 @@
 // 识图算热量接口：网页把照片（或文字）发到这里，这里转给 Gemini，返回每样食物的估算结果。
 // Gemini 密钥只放在 Vercel 后台的环境变量 GEMINI_API_KEY 里，不会出现在网页代码中。
 
-const SUPABASE_URL = "https://d8pfas8g91hmdup84jdg.baseapi.memfiredb.com";
+const SUPABASE_URL = "https://d7eb0h8g91hmdup7u4d0.baseapi.memfiredb.com";
 const SUPABASE_ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImV4cCI6MzM1ODUyNDUyOSwiaWF0IjoxNzgxNzI0NTI5LCJpc3MiOiJzdXBhYmFzZSJ9.hpo_zkjHDBSEFfUOn8FmEWRoWTfnM8ZUl0r61lvjO2Y";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImV4cCI6MzM1Mjg3MDcyNSwiaWF0IjoxNzc2MDcwNzI1LCJpc3MiOiJzdXBhYmFzZSJ9.POqHCgxmFPbP4epftN515TOYOpo_5_y35wAJLjAEbYw";
 
 const STICKERS = [
   "rice", "noodles", "spaghetti", "bread", "croissant", "sandwich", "sweet_potato", "corn", "potato",

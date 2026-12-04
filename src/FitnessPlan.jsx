@@ -1014,8 +1014,8 @@ function mealSummary(rec) {
    在 MemFire 项目 设置 → API 里拿到下面两个值，填进来即可。
    anon key 是「公开匿名密钥」，前端可见没关系——数据由数据库 RLS 规则保护。
    注意：service_role key 是后台密钥，千万别填到前端，也别提交到 GitHub。 */
-const SUPABASE_URL = "https://d8pfas8g91hmdup84jdg.baseapi.memfiredb.com";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImV4cCI6MzM1ODUyNDUyOSwiaWF0IjoxNzgxNzI0NTI5LCJpc3MiOiJzdXBhYmFzZSJ9.hpo_zkjHDBSEFfUOn8FmEWRoWTfnM8ZUl0r61lvjO2Y";
+const SUPABASE_URL = "https://d7eb0h8g91hmdup7u4d0.baseapi.memfiredb.com";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImV4cCI6MzM1Mjg3MDcyNSwiaWF0IjoxNzc2MDcwNzI1LCJpc3MiOiJzdXBhYmFzZSJ9.POqHCgxmFPbP4epftN515TOYOpo_5_y35wAJLjAEbYw";
 
 const isConfigured = !SUPABASE_URL.includes("你的") && !SUPABASE_ANON_KEY.includes("你的");
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
