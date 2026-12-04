@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
+import { createClient } from "@supabase/supabase-js";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { FoodLog, FoodJar, foodTotals } from "./FoodJar.jsx";
 
 const COLORS = {
   bg: "#FDF6EF",
@@ -23,6 +25,15 @@ const COLORS = {
   divider: "#F0EAE2",
 };
 
+const MENSTRUAL = {
+  main: "#B85F78",
+  deep: "#884258",
+  soft: "#F8E8ED",
+  pale: "#FCF4F6",
+  ring: "#D99AAA",
+  border: "#EBC6D0",
+};
+
 const fonts = {
   title: "'Playfair Display', Georgia, serif",
   body: "'DM Sans', 'Noto Sans SC', sans-serif",
@@ -43,6 +54,13 @@ const weekSchedule = [
   { day: "周六", label: "SAT", type: "strength", title: "核心 + 体态", icon: "🧘‍♀️" },
   { day: "周日", label: "SUN", type: "rest", title: "完全休息", icon: "😴" },
 ];
+
+const menstrualTips = {
+  1: ["优先休息，给身体一点缓冲时间。", "温水少量多次，腹部注意保暖。", "如果疼痛或出血明显异常，及时就医。"],
+  2: ["今天仍以恢复为主，不安排训练。", "可以适当补充富含铁和蛋白质的食物。", "困倦时早点休息，不必硬撑。"],
+  3: ["继续观察身体感受，今天仍建议休息。", "保持补水，避免让自己过度疲劳。", "舒服的话可以做一点日常走动。"],
+  later: ["先感受今天的精神和身体状态。", "需要休息就安心休息，不影响打卡。", "准备好恢复训练时，再选择“可以训练”。"],
+};
 
 const strengthDiet = [
   {
@@ -252,34 +270,46 @@ function TypeBadge({ type }) {
   );
 }
 
-export default function FitnessPlan() {
+function PlanScreen({ user, onSignOut }) {
   const [activeTab, setActiveTab] = useState("checkin");
   const [checkins, setCheckins] = useState({});
   const [weights, setWeights] = useState({});
-  const [loaded, setLoaded] = useState(!hasStorage);
+  const [menstrual, setMenstrual] = useState({ days: {}, restConfirmed: {} });
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const c = await loadKey("checkins");
-      const w = await loadKey("weights");
+      const [c, w, m] = await Promise.all([
+        loadKey(user.id, "checkins"),
+        loadKey(user.id, "weights"),
+        loadKey(user.id, "menstrual"),
+      ]);
       if (!alive) return;
-      if (c) setCheckins(c);
-      if (w) setWeights(w);
+      setCheckins(c || {});
+      setWeights(w || {});
+      setMenstrual({
+        days: m && m.days ? m.days : {},
+        restConfirmed: m && m.restConfirmed ? m.restConfirmed : {},
+      });
       setLoaded(true);
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [user.id]);
 
   const updateCheckins = (next) => {
     setCheckins(next);
-    saveKey("checkins", next);
+    saveKey(user.id, "checkins", next);
   };
   const updateWeights = (next) => {
     setWeights(next);
-    saveKey("weights", next);
+    saveKey(user.id, "weights", next);
+  };
+  const updateMenstrual = (next) => {
+    setMenstrual(next);
+    saveKey(user.id, "menstrual", next);
   };
 
   const wKeys = Object.keys(weights).sort();
@@ -302,6 +332,12 @@ export default function FitnessPlan() {
 
       {/* Header */}
       <div style={{ textAlign: "center", padding: "40px 20px 20px", position: "relative" }}>
+        <div style={{ position: "absolute", top: 14, right: 16, display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 11, color: COLORS.textLight, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.email}</span>
+          <button onClick={onSignOut} style={{ fontSize: 11, fontWeight: 600, color: COLORS.textSec, background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 20, padding: "4px 10px", cursor: "pointer", fontFamily: fonts.body }}>
+            退出
+          </button>
+        </div>
         <div style={{ fontSize: 10, letterSpacing: 4, color: COLORS.accent, fontWeight: 700, marginBottom: 8, textTransform: "uppercase" }}>
           CUSTOM FITNESS PLAN
         </div>
@@ -343,7 +379,18 @@ export default function FitnessPlan() {
       </div>
 
       <div style={{ padding: "0 16px 40px" }}>
-        {activeTab === "checkin" && (loaded ? <CheckinView checkins={checkins} onChange={updateCheckins} /> : <Loading />)}
+        {activeTab === "checkin" &&
+          (loaded ? (
+            <CheckinView
+              checkins={checkins}
+              onChange={updateCheckins}
+              menstrual={menstrual}
+              onMenstrualChange={updateMenstrual}
+              onOpenTraining={() => setActiveTab("training")}
+            />
+          ) : (
+            <Loading />
+          ))}
         {activeTab === "weight" && (loaded ? <WeightView weights={weights} onChange={updateWeights} /> : <Loading />)}
         {activeTab === "schedule" && <ScheduleView />}
         {activeTab === "strength-diet" && <DietView title="力量训练日饮食" subtitle="碳水总量不变 · 集中在傍晚（训练后 + 晚餐）" meals={strengthDiet} accent={COLORS.accent} />}
@@ -836,6 +883,53 @@ function schedForDate(dateStr) {
   const idx = (parseYmd(dateStr).getDay() + 6) % 7; // 0=周一 … 6=周日
   return weekSchedule[idx];
 }
+function isMenstrualDay(menstrualDays, dateStr) {
+  return !!(menstrualDays && menstrualDays[dateStr]);
+}
+function getMenstrualDayNumber(menstrualDays, dateStr) {
+  if (!isMenstrualDay(menstrualDays, dateStr)) return null;
+  let count = 1;
+  let cursor = addDays(parseYmd(dateStr), -1);
+  while (isMenstrualDay(menstrualDays, ymd(cursor))) {
+    count += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return count;
+}
+function findSingleDayGap(menstrualDays, todayKey) {
+  const dates = Object.keys(menstrualDays || {})
+    .filter((date) => menstrualDays[date] && date <= todayKey)
+    .sort();
+  for (let i = 1; i < dates.length; i += 1) {
+    const prev = parseYmd(dates[i - 1]);
+    const next = parseYmd(dates[i]);
+    const gapDays = Math.round((next - prev) / 86400000);
+    if (gapDays === 2) return ymd(addDays(prev, 1));
+  }
+  return null;
+}
+function endCurrentMenstrualRun(menstrual, dateStr) {
+  const days = { ...(menstrual.days || {}) };
+  const restConfirmed = { ...(menstrual.restConfirmed || {}) };
+  let cursor = parseYmd(dateStr);
+  while (days[ymd(cursor)]) {
+    const key = ymd(cursor);
+    delete days[key];
+    delete restConfirmed[key];
+    cursor = addDays(cursor, 1);
+  }
+  return { days, restConfirmed };
+}
+function formatShortDate(dateStr) {
+  const date = parseYmd(dateStr);
+  return `${date.getMonth() + 1}月${date.getDate()}日`;
+}
+function trainingPreviewForSchedule(sched) {
+  if (sched.type === "cardio") return ["快走 / 椭圆机 / 骑车", "保持舒适节奏，心率约 130"];
+  if (sched.type === "rest") return ["完全休息", "让身体充分恢复"];
+  const detail = trainingDetails.find((item) => item.day === sched.day);
+  return detail ? detail.exercises.filter((item) => item.name).slice(0, 3).map((item) => item.name) : [];
+}
 
 // —— 打卡判定 ——
 function emptyDay() {
@@ -850,42 +944,241 @@ function dayQualifies(rec, dateStr) {
 function hasAnyData(rec) {
   if (!rec) return false;
   const m = rec.meals || {};
-  return !!(m.breakfast || m.lunch || m.dinner || rec.water > 0 || rec.trainingDone);
+  return !!(m.breakfast || m.lunch || m.dinner || rec.water > 0 || rec.trainingDone || (rec.foods && rec.foods.length > 0));
 }
-function computeStreak(checkins) {
-  let cursor = new Date();
-  const todayKey = ymd(cursor);
-  if (!dayQualifies(checkins[todayKey], todayKey)) cursor = addDays(cursor, -1);
+function computeTotalCheckinDays(checkins, menstrualDays) {
+  const dates = new Set(
+    Object.keys(checkins || {}).filter((date) => hasAnyData(checkins[date]))
+  );
+  Object.keys(menstrualDays || {}).forEach((date) => {
+    if (menstrualDays[date]) dates.add(date);
+  });
+  return dates.size;
+}
+function dayCountsAsCheckin(rec, dateStr, menstrualDays) {
+  return isMenstrualDay(menstrualDays, dateStr) || dayQualifies(rec, dateStr);
+}
+function computeStreakEndingAt(checkins, menstrualDays, dateStr) {
+  let cursor = parseYmd(dateStr);
   let streak = 0;
-  while (dayQualifies(checkins[ymd(cursor)], ymd(cursor))) {
+  while (dayCountsAsCheckin(checkins[ymd(cursor)], ymd(cursor), menstrualDays)) {
     streak += 1;
     cursor = addDays(cursor, -1);
   }
   return streak;
 }
+function computeStreak(checkins, menstrualDays) {
+  let cursor = new Date();
+  if (!dayCountsAsCheckin(checkins[ymd(cursor)], ymd(cursor), menstrualDays)) {
+    cursor = addDays(cursor, -1);
+  }
+  return computeStreakEndingAt(checkins, menstrualDays, ymd(cursor));
+}
+function getCurrentMenstrualRun(menstrualDays, todayKey) {
+  if (!isMenstrualDay(menstrualDays, todayKey)) return null;
+  let cursor = parseYmd(todayKey);
+  let start = cursor;
+  let days = 0;
+  while (isMenstrualDay(menstrualDays, ymd(cursor))) {
+    start = cursor;
+    days += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return {
+    days,
+    startKey: ymd(start),
+    dayBeforeStartKey: ymd(addDays(start, -1)),
+  };
+}
+function computeStreakWithCurrentMenstrual(checkins, menstrualDays, todayKey) {
+  const normalStreak = computeStreak(checkins, menstrualDays);
+  const currentRun = getCurrentMenstrualRun(menstrualDays, todayKey);
+  if (!currentRun) return normalStreak;
+
+  // 本次经期单独补进显示天数；经期前的非经期部分仍按原规则：
+  // 训练完成（休息日自动完成）+ 饮水达标。
+  const streakBeforeCurrentRun = computeStreakEndingAt(checkins, {}, currentRun.dayBeforeStartKey);
+  return Math.max(normalStreak, streakBeforeCurrentRun + currentRun.days);
+}
 function mealSummary(rec) {
+  if (rec && rec.foods && rec.foods.length) {
+    return `${rec.foods.length} 样 · 约 ${Math.round(foodTotals(rec.foods).kcal)} 大卡`;
+  }
   if (!rec || !rec.meals) return "未记录";
   const m = rec.meals;
   const done = [m.breakfast && "早", m.lunch && "午", m.dinner && "晚"].filter(Boolean);
   return done.length ? `${done.join(" / ")} 已打卡` : "未记录";
 }
 
-// —— 持久存储封装 ——
-const hasStorage = typeof window !== "undefined" && window.storage;
-async function loadKey(key) {
-  if (!hasStorage) return null;
+/* ====== MemFire 连接配置 ======
+   在 MemFire 项目 设置 → API 里拿到下面两个值，填进来即可。
+   anon key 是「公开匿名密钥」，前端可见没关系——数据由数据库 RLS 规则保护。
+   注意：service_role key 是后台密钥，千万别填到前端，也别提交到 GitHub。 */
+const SUPABASE_URL = "https://d8pfas8g91hmdup84jdg.baseapi.memfiredb.com";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImV4cCI6MzM1ODUyNDUyOSwiaWF0IjoxNzgxNzI0NTI5LCJpc3MiOiJzdXBhYmFzZSJ9.hpo_zkjHDBSEFfUOn8FmEWRoWTfnM8ZUl0r61lvjO2Y";
+
+const isConfigured = !SUPABASE_URL.includes("你的") && !SUPABASE_ANON_KEY.includes("你的");
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// 识图接口要验证是你本人登录，取当前登录凭证
+async function getAccessToken() {
+  const { data } = await supabase.auth.getSession();
+  return data && data.session ? data.session.access_token : "";
+}
+// 训练日 1500 大卡、休息日 1350 大卡
+function kcalTargetFor(sched) {
+  return sched && sched.type === "rest" ? 1350 : 1500;
+}
+function carbTargetFor(sched) {
+  return sched && sched.type === "rest" ? 125 : 155;
+}
+
+/* —— 数据读写（按登录用户隔离，存到 MemFire 的 app_data 表）——
+   全 app 只有这两个函数碰后端；以后换别的后端也只改这里。 */
+async function loadKey(userId, key) {
   try {
-    const r = await window.storage.get(key, false);
-    return r && r.value ? JSON.parse(r.value) : null;
-  } catch (e) {
+    const { data, error } = await supabase
+      .from("app_data")
+      .select("v")
+      .eq("user_id", userId)
+      .eq("k", key)
+      .maybeSingle();
+    if (error) return null;
+    return data ? data.v : null;
+  } catch {
     return null;
   }
 }
-function saveKey(key, obj) {
-  if (!hasStorage) return;
+async function saveKey(userId, key, obj) {
   try {
-    Promise.resolve(window.storage.set(key, JSON.stringify(obj), false)).catch(() => {});
-  } catch (e) {}
+    await supabase.from("app_data").upsert({ user_id: userId, k: key, v: obj }, { onConflict: "user_id,k" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function Loading({ text }) {
+  return <div style={{ textAlign: "center", padding: "60px 0", color: COLORS.textLight, fontSize: 13 }}>{text || "同步中…"}</div>;
+}
+
+/* ---------------- 默认导出：账号门卫 ---------------- */
+export default function FitnessPlan() {
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(!isConfigured);
+
+  useEffect(() => {
+    if (!isConfigured) return undefined;
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthReady(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    setSession(null);
+  };
+
+  if (!isConfigured) {
+    return (
+      <div style={{ minHeight: "100vh", background: COLORS.bg, fontFamily: fonts.body, color: COLORS.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
+        <div style={{ maxWidth: 340, fontSize: 13, lineHeight: 1.8, color: COLORS.textSec }}>
+          还没连上 MemFire。打开本文件顶部，把 <b>SUPABASE_URL</b> 和 <b>SUPABASE_ANON_KEY</b> 换成你 MemFire 项目里的值就能用。
+        </div>
+      </div>
+    );
+  }
+  if (!authReady) return <div style={{ minHeight: "100vh", background: COLORS.bg }}><Loading text="加载中…" /></div>;
+  if (!session) return <AuthScreen />;
+  return <PlanScreen user={session.user} onSignOut={signOut} />;
+}
+
+/* ---------------- 登录 / 注册 ---------------- */
+function AuthScreen() {
+  const [mode, setMode] = useState("login"); // login | signup
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  const submit = async () => {
+    setMsg(null);
+    if (!email || !password) {
+      setMsg({ type: "err", text: "邮箱和密码都要填。" });
+      return;
+    }
+    if (password.length < 6) {
+      setMsg({ type: "err", text: "密码至少 6 位。" });
+      return;
+    }
+    setBusy(true);
+    try {
+      if (mode === "signup") {
+        const { error } = await supabase.auth.signUp({ email, password });
+        if (error) setMsg({ type: "err", text: error.message });
+        else setMsg({ type: "ok", text: "注册成功，正在进入…（若提示要验证邮箱，去 MemFire 后台关掉邮箱验证即可）" });
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) setMsg({ type: "err", text: "登录失败：邮箱或密码不对。" });
+      }
+    } catch {
+      setMsg({ type: "err", text: "网络出错了，稍后再试。" });
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", background: COLORS.bg, fontFamily: fonts.body, color: COLORS.text, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+      <div style={{ width: "100%", maxWidth: 360, background: COLORS.card, borderRadius: 20, padding: "30px 26px", boxShadow: "0 8px 30px rgba(0,0,0,0.06)" }}>
+        <div style={{ textAlign: "center", marginBottom: 22 }}>
+          <div style={{ fontSize: 10, letterSpacing: 4, color: COLORS.accent, fontWeight: 700, marginBottom: 8 }}>CUSTOM FITNESS PLAN</div>
+          <h1 style={{ fontFamily: fonts.title, fontSize: 26, fontWeight: 800, margin: "0 0 4px" }}>减脂塑形计划</h1>
+          <p style={{ fontSize: 12.5, color: COLORS.textSec, margin: 0 }}>{mode === "login" ? "登录后看你自己的打卡和体重" : "注册一个账号，开始记录"}</p>
+        </div>
+
+        <label style={inputLabel}>邮箱</label>
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" style={{ ...inputBox, marginBottom: 12 }} />
+        <label style={inputLabel}>密码</label>
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="至少 6 位"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submit();
+          }}
+          style={{ ...inputBox, marginBottom: 16 }}
+        />
+
+        {msg && <div style={{ fontSize: 12, lineHeight: 1.5, marginBottom: 14, color: msg.type === "err" ? "#C0625A" : COLORS.green }}>{msg.text}</div>}
+
+        <button
+          onClick={submit}
+          disabled={busy}
+          style={{ width: "100%", padding: "12px", borderRadius: 12, border: "none", background: COLORS.accent, color: "#fff", fontSize: 15, fontWeight: 700, cursor: busy ? "default" : "pointer", fontFamily: fonts.body, opacity: busy ? 0.7 : 1 }}
+        >
+          {busy ? "请稍候…" : mode === "login" ? "登录" : "注册"}
+        </button>
+
+        <div style={{ textAlign: "center", marginTop: 16, fontSize: 12.5, color: COLORS.textSec }}>
+          {mode === "login" ? "还没有账号？" : "已经有账号了？"}
+          <button
+            onClick={() => {
+              setMode(mode === "login" ? "signup" : "login");
+              setMsg(null);
+            }}
+            style={{ border: "none", background: "none", color: COLORS.accent, fontWeight: 700, cursor: "pointer", fontSize: 12.5, fontFamily: fonts.body, padding: "0 4px" }}
+          >
+            {mode === "login" ? "去注册" : "去登录"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // —— 共用小样式 / 组件 ——
@@ -949,10 +1242,6 @@ function miniBtn(color) {
   };
 }
 
-function Loading() {
-  return <div style={{ textAlign: "center", padding: "60px 0", color: COLORS.textLight, fontSize: 13 }}>读取中…</div>;
-}
-
 function SectionLabel({ children }) {
   return (
     <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: COLORS.textLight, margin: "0 2px 10px", textTransform: "uppercase" }}>
@@ -970,6 +1259,18 @@ function Droplet({ filled }) {
         stroke={filled ? "none" : "#CBD9E5"}
         strokeWidth="1.6"
       />
+    </svg>
+  );
+}
+
+function MenstrualPetal({ size = 14, color = MENSTRUAL.main }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" style={{ display: "block", flexShrink: 0 }}>
+      <ellipse cx="10" cy="5.5" rx="3.2" ry="5" fill={color} opacity="0.92" />
+      <ellipse cx="14.5" cy="10" rx="5" ry="3.2" fill={color} opacity="0.78" />
+      <ellipse cx="10" cy="14.5" rx="3.2" ry="5" fill={color} opacity="0.64" />
+      <ellipse cx="5.5" cy="10" rx="5" ry="3.2" fill={color} opacity="0.78" />
+      <circle cx="10" cy="10" r="2.1" fill={MENSTRUAL.deep} />
     </svg>
   );
 }
@@ -1011,22 +1312,50 @@ function WeightTooltip({ active, payload, label }) {
 }
 
 /* ---------------- 每日打卡 ---------------- */
-function CheckinView({ checkins, onChange }) {
+function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenTraining }) {
   const today = ymd(new Date());
   const rec = checkins[today] || emptyDay();
   const sched = schedForDate(today);
   const isRest = sched.type === "rest";
-  const streak = computeStreak(checkins);
+  const menstrualDay = getMenstrualDayNumber(menstrual.days, today);
+  const isMenstrualToday = menstrualDay !== null;
+  const restConfirmed = !!menstrual.restConfirmed[today];
+  const totalCheckinDays = computeTotalCheckinDays(checkins, menstrual.days);
+  const [undoMenstrual, setUndoMenstrual] = useState(null);
+
+  useEffect(() => {
+    if (!undoMenstrual) return undefined;
+    const timer = window.setTimeout(() => setUndoMenstrual(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [undoMenstrual]);
 
   const setRec = (next) => onChange({ ...checkins, [today]: next });
   const toggleMeal = (k) => setRec({ ...rec, meals: { ...rec.meals, [k]: !(rec.meals && rec.meals[k]) } });
   const setNote = (k, v) => setRec({ ...rec, notes: { ...(rec.notes || {}), [k]: v } });
   const setWater = (n) => setRec({ ...rec, water: Math.max(0, Math.min(WATER_GOAL, n)) });
   const toggleTraining = () => setRec({ ...rec, trainingDone: !rec.trainingDone });
+  const confirmMenstrualRest = () => {
+    onMenstrualChange({
+      ...menstrual,
+      restConfirmed: { ...menstrual.restConfirmed, [today]: true },
+    });
+  };
+  const finishMenstrual = () => {
+    setUndoMenstrual(menstrual);
+    onMenstrualChange(endCurrentMenstrualRun(menstrual, today));
+  };
+  const undoFinishMenstrual = () => {
+    if (!undoMenstrual) return;
+    onMenstrualChange(undoMenstrual);
+    setUndoMenstrual(null);
+  };
 
-  const trainingOK = isRest || rec.trainingDone;
+  const trainingOK = isMenstrualToday || isRest || rec.trainingDone;
   const waterOK = (rec.water || 0) >= WATER_GOAL;
-  const doneToday = trainingOK && waterOK;
+  const doneToday = !isMenstrualToday && trainingOK && waterOK;
+  const checkedToday = hasAnyData(rec) || isMenstrualToday;
+  const trainingPreview = trainingPreviewForSchedule(sched);
+  const tips = menstrualTips[menstrualDay] || menstrualTips.later;
 
   const meals = [
     { key: "breakfast", label: "早餐" },
@@ -1036,7 +1365,42 @@ function CheckinView({ checkins, onChange }) {
 
   return (
     <div>
-      {/* Streak hero */}
+      {undoMenstrual && (
+        <div
+          role="status"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            background: MENSTRUAL.deep,
+            color: "#fff",
+            borderRadius: 14,
+            padding: "11px 14px",
+            marginBottom: 14,
+            boxShadow: "0 5px 16px rgba(136,66,88,0.22)",
+            fontSize: 12.5,
+          }}
+        >
+          <MenstrualPetal size={16} color="#fff" />
+          <span style={{ flex: 1 }}>本次经期已结束，今日恢复训练。</span>
+          <button
+            onClick={undoFinishMenstrual}
+            style={{
+              border: "1px solid rgba(255,255,255,0.55)",
+              background: "transparent",
+              color: "#fff",
+              borderRadius: 20,
+              padding: "5px 10px",
+              fontFamily: fonts.body,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            撤销
+          </button>
+        </div>
+      )}
+
       <div
         style={{
           background: `linear-gradient(135deg, ${COLORS.accent}, #D9662A)`,
@@ -1050,136 +1414,239 @@ function CheckinView({ checkins, onChange }) {
         }}
       >
         <div style={{ position: "absolute", right: -8, top: -22, fontSize: 120, opacity: 0.14, lineHeight: 1 }}>🔥</div>
-        <div style={{ fontSize: 11, letterSpacing: 3, fontWeight: 700, opacity: 0.9 }}>STREAK · 连续打卡</div>
+        <div style={{ fontSize: 11, letterSpacing: 3, fontWeight: 700, opacity: 0.9 }}>CHECK-IN · 累计打卡</div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}>
-          <span style={{ fontFamily: fonts.title, fontSize: 52, fontWeight: 800, lineHeight: 1 }}>{streak}</span>
+          <span style={{ fontFamily: fonts.title, fontSize: 52, fontWeight: 800, lineHeight: 1 }}>{totalCheckinDays}</span>
           <span style={{ fontSize: 16, fontWeight: 600, opacity: 0.95 }}>天</span>
         </div>
         <div style={{ fontSize: 12.5, opacity: 0.95, marginTop: 8, lineHeight: 1.5, position: "relative" }}>
-          {doneToday
-            ? "今天已达标，这一天稳了 🎉 继续保持～"
-            : streak > 0
-            ? "今天完成训练 + 喝够水，连续天数就 +1"
-            : "完成今天的训练，再喝够 8 杯水，点亮第 1 天"}
+          {checkedToday
+            ? "今天已打卡，累计天数已包含这一天。"
+            : totalCheckinDays > 0
+            ? "今天任意记录训练、饮水、三餐或经期，就会多算 1 天。"
+            : "完成第一次打卡后，这里会开始累计天数。"}
         </div>
       </div>
 
-      {/* 今日训练 */}
-      <SectionLabel>今日训练</SectionLabel>
-      <div
-        style={{
-          background: COLORS.card,
-          borderRadius: 16,
-          padding: "16px 18px",
-          boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-          marginBottom: 18,
-          border: trainingOK ? `1.5px solid ${COLORS.green}40` : `1px solid ${COLORS.border}`,
-        }}
-      >
-        {isRest ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ fontSize: 28 }}>😴</span>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>今天是休息日</div>
-              <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 2 }}>好好恢复 · streak 自动保留</div>
-            </div>
-            <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 700, color: COLORS.green, background: COLORS.greenLight, padding: "4px 10px", borderRadius: 20 }}>已完成</span>
-          </div>
-        ) : (
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <span style={{ fontSize: 26 }}>{sched.icon}</span>
+      {isMenstrualToday && (
+        <>
+          <SectionLabel>今日经期状态</SectionLabel>
+          <div
+            style={{
+              background: `linear-gradient(145deg, ${MENSTRUAL.pale}, ${MENSTRUAL.soft})`,
+              border: `1px solid ${MENSTRUAL.border}`,
+              borderRadius: 18,
+              padding: "18px",
+              marginBottom: 18,
+              boxShadow: "0 5px 18px rgba(184,95,120,0.10)",
+              color: MENSTRUAL.deep,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: "50%",
+                  background: "#fff",
+                  display: "grid",
+                  placeItems: "center",
+                  boxShadow: "0 2px 8px rgba(184,95,120,0.12)",
+                }}
+              >
+                <MenstrualPetal size={18} />
+              </span>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>{sched.title}</div>
-                <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 2 }}>
-                  {sched.type === "cardio" ? "低强度有氧 · 40min · 心率 ≈130" : "按训练动作页执行 · 60-75min"}
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.4, color: MENSTRUAL.main }}>经期第 {menstrualDay} 天</div>
+                <div style={{ fontFamily: fonts.title, fontSize: 19, fontWeight: 700, marginTop: 2 }}>
+                  {menstrualDay <= 3 ? "今天适合放慢一点" : restConfirmed ? "今天先安心休息" : "先听听身体的感觉"}
                 </div>
               </div>
             </div>
-            <button
-              onClick={toggleTraining}
-              style={{
-                marginTop: 14,
-                width: "100%",
-                padding: "11px",
-                borderRadius: 12,
-                border: "none",
-                cursor: "pointer",
-                fontSize: 14,
-                fontWeight: 700,
-                fontFamily: fonts.body,
-                transition: "all .2s",
-                background: rec.trainingDone ? COLORS.green : COLORS.accentSoft,
-                color: rec.trainingDone ? "#fff" : COLORS.accent,
-              }}
-            >
-              {rec.trainingDone ? "✓ 已完成训练" : "标记训练完成"}
-            </button>
-          </div>
-        )}
-      </div>
 
-      {/* 三餐 */}
-      <SectionLabel>三餐</SectionLabel>
-      <div style={{ background: COLORS.card, borderRadius: 16, padding: "6px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", marginBottom: 6 }}>
-        {meals.map((m, i) => {
-          const checked = !!(rec.meals && rec.meals[m.key]);
-          return (
-            <div key={m.key} style={{ padding: "10px 12px", borderBottom: i < 2 ? `1px solid ${COLORS.divider}` : "none" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <button
-                  onClick={() => toggleMeal(m.key)}
-                  aria-pressed={checked}
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: "50%",
-                    cursor: "pointer",
-                    flexShrink: 0,
-                    border: checked ? "none" : `2px solid ${COLORS.border}`,
-                    background: checked ? COLORS.accent : "transparent",
-                    color: "#fff",
-                    fontSize: 14,
-                    fontWeight: 700,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    transition: "all .2s",
-                  }}
-                >
-                  {checked ? "✓" : ""}
-                </button>
-                <span style={{ fontSize: 15, fontWeight: 600, color: checked ? COLORS.text : COLORS.textSec }}>{m.label}</span>
-                <span style={{ marginLeft: "auto", fontSize: 11, color: COLORS.textLight }}>{checked ? "已按计划" : "未打卡"}</span>
-              </div>
-              {checked && (
-                <input
-                  value={(rec.notes && rec.notes[m.key]) || ""}
-                  onChange={(e) => setNote(m.key, e.target.value)}
-                  placeholder="备注（可选）· 比如多吃了点 / 换了什么"
-                  style={{
-                    marginTop: 8,
-                    marginLeft: 38,
-                    width: "calc(100% - 50px)",
-                    boxSizing: "border-box",
-                    border: "none",
-                    borderBottom: `1px solid ${COLORS.divider}`,
-                    background: "transparent",
-                    fontSize: 12.5,
-                    color: COLORS.textSec,
-                    padding: "4px 2px",
-                    outline: "none",
-                    fontFamily: fonts.body,
-                  }}
-                />
-              )}
+            <div style={{ display: "grid", gap: 7, marginTop: 14 }}>
+              {tips.map((tip) => (
+                <div key={tip} style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12.5, lineHeight: 1.55 }}>
+                  <span style={{ color: MENSTRUAL.main, fontWeight: 800 }}>·</span>
+                  <span>{tip}</span>
+                </div>
+              ))}
             </div>
-          );
-        })}
-      </div>
-      <div style={{ fontSize: 11, color: COLORS.textLight, margin: "0 4px 18px", lineHeight: 1.5 }}>三餐只做记录，不影响连续天数。</div>
 
-      {/* 饮水 */}
+            {menstrualDay >= 4 && (
+              <div style={{ marginTop: 16, paddingTop: 14, borderTop: `1px solid ${MENSTRUAL.border}` }}>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>今天身体感觉怎么样？</div>
+                {restConfirmed ? (
+                  <div>
+                    <div
+                      style={{
+                        background: "#fff",
+                        border: `1px solid ${MENSTRUAL.border}`,
+                        borderRadius: 12,
+                        padding: "10px 12px",
+                        fontSize: 12.5,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      已选择需要休息。今天免训练，明天会再问你。
+                    </div>
+                    <button
+                      onClick={finishMenstrual}
+                      style={{
+                        width: "100%",
+                        marginTop: 9,
+                        padding: "10px",
+                        borderRadius: 12,
+                        border: `1px solid ${MENSTRUAL.main}`,
+                        background: "transparent",
+                        color: MENSTRUAL.deep,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        fontFamily: fonts.body,
+                        cursor: "pointer",
+                      }}
+                    >
+                      改为可以训练
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
+                    <button
+                      onClick={confirmMenstrualRest}
+                      style={{
+                        padding: "11px 8px",
+                        borderRadius: 12,
+                        border: `1px solid ${MENSTRUAL.border}`,
+                        background: "#fff",
+                        color: MENSTRUAL.deep,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        fontFamily: fonts.body,
+                        cursor: "pointer",
+                      }}
+                    >
+                      需要休息
+                    </button>
+                    <button
+                      onClick={finishMenstrual}
+                      style={{
+                        padding: "11px 8px",
+                        borderRadius: 12,
+                        border: "none",
+                        background: MENSTRUAL.main,
+                        color: "#fff",
+                        fontSize: 13,
+                        fontWeight: 700,
+                        fontFamily: fonts.body,
+                        cursor: "pointer",
+                        boxShadow: "0 3px 10px rgba(184,95,120,0.20)",
+                      }}
+                    >
+                      可以训练
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {!isMenstrualToday && (
+        <>
+          <SectionLabel>今日训练</SectionLabel>
+          <div
+            style={{
+              background: COLORS.card,
+              borderRadius: 18,
+              padding: "17px 18px",
+              boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
+              marginBottom: 18,
+              border: trainingOK ? `1.5px solid ${COLORS.green}40` : `1px solid ${COLORS.border}`,
+            }}
+          >
+            {isRest ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <span style={{ fontSize: 28 }}>😴</span>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 700 }}>今天是休息日</div>
+                  <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 2 }}>好好恢复 · 连续记录自动保留</div>
+                </div>
+                <span style={{ marginLeft: "auto", fontSize: 11, fontWeight: 700, color: COLORS.green, background: COLORS.greenLight, padding: "4px 10px", borderRadius: 20 }}>已完成</span>
+              </div>
+            ) : (
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <span style={{ fontSize: 28 }}>{sched.icon}</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>{sched.title}</div>
+                    <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>
+                      {sched.type === "cardio" ? "低强度有氧 · 约 40 分钟" : "力量训练 · 约 60–75 分钟"}
+                    </div>
+                  </div>
+                  <TypeBadge type={sched.type} />
+                </div>
+                <div style={{ display: "grid", gap: 7, marginTop: 14, padding: "12px 13px", borderRadius: 12, background: dayColors[sched.type].bg }}>
+                  {trainingPreview.map((item, index) => (
+                    <div key={item} style={{ display: "flex", gap: 9, alignItems: "flex-start", fontSize: 12.5, color: COLORS.textSec, lineHeight: 1.45 }}>
+                      <span style={{ color: dayColors[sched.type].accent, fontWeight: 800 }}>{String(index + 1).padStart(2, "0")}</span>
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: sched.type === "strength" ? "1fr 1.35fr" : "1fr", gap: 9, marginTop: 12 }}>
+                  {sched.type === "strength" && (
+                    <button
+                      onClick={onOpenTraining}
+                      style={{
+                        padding: "10px 8px",
+                        borderRadius: 12,
+                        border: `1px solid ${COLORS.border}`,
+                        background: COLORS.card,
+                        color: COLORS.textSec,
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        fontFamily: fonts.body,
+                        cursor: "pointer",
+                      }}
+                    >
+                      查看完整训练
+                    </button>
+                  )}
+                  <button
+                    onClick={toggleTraining}
+                    style={{
+                      padding: "10px 8px",
+                      borderRadius: 12,
+                      border: "none",
+                      cursor: "pointer",
+                      fontSize: 13,
+                      fontWeight: 700,
+                      fontFamily: fonts.body,
+                      transition: "all .2s",
+                      background: rec.trainingDone ? COLORS.green : COLORS.accentSoft,
+                      color: rec.trainingDone ? "#fff" : COLORS.accent,
+                    }}
+                  >
+                    {rec.trainingDone ? "✓ 已完成训练" : "标记训练完成"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <SectionLabel>饮食记录</SectionLabel>
+      <FoodLog
+        foods={rec.foods || []}
+        onChange={(foods) => setRec({ ...rec, foods })}
+        target={kcalTargetFor(sched)}
+        carbTarget={carbTargetFor(sched)}
+        getToken={getAccessToken}
+        isPastDay={false}
+      />
+
       <SectionLabel>饮水</SectionLabel>
       <div style={{ background: COLORS.card, borderRadius: 16, padding: "18px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", marginBottom: 18 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 14 }}>
@@ -1209,36 +1676,49 @@ function CheckinView({ checkins, onChange }) {
         </div>
       </div>
 
-      {/* 今日达标状态 */}
       <div
         style={{
-          background: doneToday ? COLORS.greenSoft : COLORS.accentSoft,
-          border: `1px solid ${doneToday ? COLORS.green + "40" : COLORS.accentLight}`,
+          background: isMenstrualToday ? MENSTRUAL.pale : doneToday ? COLORS.greenSoft : COLORS.accentSoft,
+          border: `1px solid ${isMenstrualToday ? MENSTRUAL.border : doneToday ? COLORS.green + "40" : COLORS.accentLight}`,
           borderRadius: 14,
           padding: "12px 16px",
           fontSize: 12.5,
           fontWeight: 600,
-          color: doneToday ? COLORS.green : COLORS.accent,
+          color: isMenstrualToday ? MENSTRUAL.deep : doneToday ? COLORS.green : COLORS.accent,
           lineHeight: 1.5,
           marginBottom: 24,
         }}
       >
-        {doneToday
-          ? "🔥 今天达标了！训练 + 喝水都完成，连续天数会保留。"
-          : `今天还差：${[!trainingOK ? "完成训练" : null, !waterOK ? `再喝 ${WATER_GOAL - (rec.water || 0)} 杯水` : null].filter(Boolean).join(" · ")}`}
+        {isMenstrualToday
+          ? "今天经期已计入累计打卡；饮水和三餐仍然可以照常记录。"
+          : checkedToday
+          ? "今天已打卡，累计天数已包含这一天。"
+          : "今天还没有打卡：训练、饮水、三餐或经期记录任意一项即可计入。"}
       </div>
 
-      {/* 月历 */}
-      <CalendarBlock checkins={checkins} todayKey={today} />
+      <CalendarBlock
+        checkins={checkins}
+        todayKey={today}
+        menstrual={menstrual}
+        onMenstrualChange={onMenstrualChange}
+      />
     </div>
   );
 }
 
-/* ---------------- 打卡月历 ---------------- */
-function CalendarBlock({ checkins, todayKey }) {
+/* ---------------- 训练 / 经期日历 ---------------- */
+function CalendarBlock({ checkins, todayKey, menstrual, onMenstrualChange }) {
   const todayDate = parseYmd(todayKey);
   const [view, setView] = useState({ y: todayDate.getFullYear(), m: todayDate.getMonth() });
   const [selected, setSelected] = useState(todayKey);
+  const [calendarMode, setCalendarMode] = useState("training");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 1800);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const startOffset = (new Date(view.y, view.m, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
@@ -1250,22 +1730,132 @@ function CalendarBlock({ checkins, todayKey }) {
 
   const prevMonth = () => setView((v) => (v.m - 1 < 0 ? { y: v.y - 1, m: 11 } : { y: v.y, m: v.m - 1 }));
   const nextMonth = () => setView((v) => (v.m + 1 > 11 ? { y: v.y + 1, m: 0 } : { y: v.y, m: v.m + 1 }));
+  const isCurrentOrLaterMonth =
+    view.y > todayDate.getFullYear() ||
+    (view.y === todayDate.getFullYear() && view.m >= todayDate.getMonth());
+  const nextDisabled = calendarMode === "menstrual" && isCurrentOrLaterMonth;
 
   const selRec = checkins[selected];
   const selSched = schedForDate(selected);
+  const selectedMenstrualDay = getMenstrualDayNumber(menstrual.days, selected);
+  const selectedIsMenstrual = selectedMenstrualDay !== null;
+  const selectedIsFuture = parseYmd(selected) > todayDate;
+  const selectedHasData = hasAnyData(selRec) || selSched.type === "rest" || selectedIsMenstrual;
+  const selectedWater = (selRec && selRec.water) || 0;
+  const gapDate = findSingleDayGap(menstrual.days, todayKey);
+
+  const toggleMenstrualDate = (dateStr) => {
+    if (parseYmd(dateStr) > todayDate) return;
+    const days = { ...menstrual.days };
+    const restConfirmed = { ...menstrual.restConfirmed };
+    const wasSelected = !!days[dateStr];
+    if (wasSelected) {
+      delete days[dateStr];
+      delete restConfirmed[dateStr];
+    } else {
+      days[dateStr] = true;
+    }
+    onMenstrualChange({ days, restConfirmed });
+    setNotice(wasSelected ? `已取消 ${formatShortDate(dateStr)}` : `已记录 ${formatShortDate(dateStr)}`);
+  };
+
+  const fillGap = () => {
+    if (!gapDate) return;
+    onMenstrualChange({
+      ...menstrual,
+      days: { ...menstrual.days, [gapDate]: true },
+    });
+    setSelected(gapDate);
+    setNotice(`已补记 ${formatShortDate(gapDate)}`);
+  };
 
   return (
     <div>
-      <SectionLabel>打卡日历</SectionLabel>
-      <div style={{ background: COLORS.card, borderRadius: 16, padding: "16px 16px 18px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
+      <SectionLabel>日历</SectionLabel>
+      <div
+        style={{
+          background: calendarMode === "menstrual" ? MENSTRUAL.pale : COLORS.card,
+          border: calendarMode === "menstrual" ? `1px solid ${MENSTRUAL.border}` : "1px solid transparent",
+          borderRadius: 18,
+          padding: "14px 14px 18px",
+          boxShadow: calendarMode === "menstrual" ? "0 5px 18px rgba(184,95,120,0.08)" : "0 1px 4px rgba(0,0,0,0.04)",
+          transition: "all .2s ease",
+        }}
+      >
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 4,
+            background: calendarMode === "menstrual" ? MENSTRUAL.soft : COLORS.bg,
+            borderRadius: 13,
+            padding: 4,
+            marginBottom: 14,
+          }}
+        >
+          {[
+            { id: "training", label: "训练日历" },
+            { id: "menstrual", label: "经期日历" },
+          ].map((item) => {
+            const active = calendarMode === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setCalendarMode(item.id)}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 7,
+                  padding: "9px 8px",
+                  border: "none",
+                  borderRadius: 10,
+                  background: active ? (item.id === "menstrual" ? MENSTRUAL.main : COLORS.card) : "transparent",
+                  color: active ? (item.id === "menstrual" ? "#fff" : COLORS.text) : item.id === "menstrual" ? MENSTRUAL.deep : COLORS.textSec,
+                  boxShadow: active ? "0 2px 8px rgba(45,42,38,0.08)" : "none",
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  fontFamily: fonts.body,
+                  cursor: "pointer",
+                  transition: "all .18s ease",
+                }}
+              >
+                {item.id === "menstrual" && <MenstrualPetal size={13} color={active ? "#fff" : MENSTRUAL.main} />}
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-          <button onClick={prevMonth} style={navBtn} aria-label="上个月">‹</button>
-          <span style={{ fontSize: 15, fontWeight: 700, fontFamily: fonts.title }}>{`${view.y}年${view.m + 1}月`}</span>
-          <button onClick={nextMonth} style={navBtn} aria-label="下个月">›</button>
+          <button
+            onClick={prevMonth}
+            style={{ ...navBtn, borderColor: calendarMode === "menstrual" ? MENSTRUAL.border : COLORS.border, color: calendarMode === "menstrual" ? MENSTRUAL.deep : COLORS.textSec }}
+            aria-label="上个月"
+          >
+            ‹
+          </button>
+          <span style={{ fontSize: 15, fontWeight: 700, fontFamily: fonts.title, color: calendarMode === "menstrual" ? MENSTRUAL.deep : COLORS.text }}>
+            {`${view.y}年${view.m + 1}月`}
+          </span>
+          <button
+            onClick={nextMonth}
+            disabled={nextDisabled}
+            style={{
+              ...navBtn,
+              borderColor: calendarMode === "menstrual" ? MENSTRUAL.border : COLORS.border,
+              color: calendarMode === "menstrual" ? MENSTRUAL.deep : COLORS.textSec,
+              opacity: nextDisabled ? 0.3 : 1,
+              cursor: nextDisabled ? "default" : "pointer",
+            }}
+            aria-label="下个月"
+          >
+            ›
+          </button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", marginBottom: 6 }}>
           {weekdayHeads.map((w, i) => (
-            <div key={i} style={{ textAlign: "center", fontSize: 11, fontWeight: 600, color: COLORS.textLight }}>{w}</div>
+            <div key={i} style={{ textAlign: "center", fontSize: 11, fontWeight: 600, color: calendarMode === "menstrual" ? MENSTRUAL.main : COLORS.textLight }}>{w}</div>
           ))}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 4 }}>
@@ -1276,28 +1866,49 @@ function CalendarBlock({ checkins, todayKey }) {
             const isFuture = parseYmd(ds) > todayDate;
             const isToday = ds === todayKey;
             const isSel = ds === selected;
+            const isMenstrual = isMenstrualDay(menstrual.days, ds);
             const qual = !isFuture && dayQualifies(rec, ds);
             const partial = !isFuture && !qual && hasAnyData(rec);
             let bg = "transparent";
             let color = COLORS.textSec;
             let border = "none";
-            if (qual) {
-              bg = COLORS.accent;
-              color = "#fff";
-            } else if (partial) {
-              border = `2px solid ${COLORS.accentLight}`;
-              color = COLORS.accent;
+            if (calendarMode === "menstrual") {
+              if (isMenstrual) {
+                bg = MENSTRUAL.soft;
+                color = MENSTRUAL.deep;
+                border = `1.5px solid ${MENSTRUAL.ring}`;
+              } else {
+                color = MENSTRUAL.deep;
+              }
+            } else if (isMenstrual) {
+              bg = MENSTRUAL.soft;
+              color = MENSTRUAL.deep;
+              border = `1.5px solid ${MENSTRUAL.ring}`;
+            } else if (qual) {
+                bg = COLORS.accent;
+                color = "#fff";
+              } else if (partial) {
+                border = `2px solid ${COLORS.accentLight}`;
+                color = COLORS.accent;
             }
             if (isFuture) color = COLORS.textLight;
-            const finalBorder = isSel ? `2px solid ${COLORS.accent}` : isToday && !qual ? `2px solid ${COLORS.textLight}` : border;
+            const selectedColor = calendarMode === "menstrual" || isMenstrual ? MENSTRUAL.main : COLORS.accent;
+            const todayColor = calendarMode === "menstrual" ? MENSTRUAL.ring : COLORS.textLight;
+            const finalBorder = isSel ? `2px solid ${selectedColor}` : isToday && !qual ? `2px solid ${todayColor}` : border;
             return (
               <button
                 key={i}
-                onClick={() => setSelected(ds)}
+                onClick={() => {
+                  setSelected(ds);
+                  if (calendarMode === "menstrual" && !isFuture) toggleMenstrualDate(ds);
+                }}
+                aria-label={`${formatShortDate(ds)}${isMenstrual ? "，已记录经期" : ""}`}
+                aria-pressed={calendarMode === "menstrual" ? isMenstrual : undefined}
+                disabled={calendarMode === "menstrual" && isFuture}
                 style={{
                   aspectRatio: "1 / 1",
                   borderRadius: 10,
-                  cursor: "pointer",
+                  cursor: calendarMode === "menstrual" && isFuture ? "default" : "pointer",
                   fontSize: 13,
                   fontWeight: 600,
                   boxSizing: "border-box",
@@ -1314,40 +1925,173 @@ function CalendarBlock({ checkins, todayKey }) {
                 }}
               >
                 {d}
-                {isToday && (
-                  <span style={{ position: "absolute", bottom: 3, width: 4, height: 4, borderRadius: "50%", background: qual ? "#fff" : COLORS.accent }} />
+                {isMenstrual && calendarMode === "training" && (
+                  <span style={{ position: "absolute", top: 2, right: 2 }}>
+                    <MenstrualPetal size={9} />
+                  </span>
+                )}
+                {isToday && !isMenstrual && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      bottom: 3,
+                      width: 4,
+                      height: 4,
+                      borderRadius: "50%",
+                      background: calendarMode === "menstrual" ? MENSTRUAL.main : qual ? "#fff" : COLORS.accent,
+                    }}
+                  />
                 )}
               </button>
             );
           })}
         </div>
-        <div style={{ display: "flex", gap: 14, marginTop: 14, fontSize: 11, color: COLORS.textLight }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <span style={{ width: 12, height: 12, borderRadius: 4, background: COLORS.accent, display: "inline-block" }} />达标
-          </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <span style={{ width: 12, height: 12, borderRadius: 4, border: `2px solid ${COLORS.accentLight}`, display: "inline-block", boxSizing: "border-box" }} />有记录未达标
-          </span>
-        </div>
+
+        {calendarMode === "training" ? (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 13, marginTop: 14, fontSize: 11, color: COLORS.textLight }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              <span style={{ width: 12, height: 12, borderRadius: 4, background: COLORS.accent, display: "inline-block" }} />达标
+            </span>
+            <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              <span style={{ width: 12, height: 12, borderRadius: 4, border: `2px solid ${COLORS.accentLight}`, display: "inline-block", boxSizing: "border-box" }} />有记录
+            </span>
+            <span style={{ display: "flex", alignItems: "center", gap: 5, color: MENSTRUAL.main }}>
+              <MenstrualPetal size={11} />经期计入打卡
+            </span>
+          </div>
+        ) : (
+          <div style={{ marginTop: 13, fontSize: 11.5, lineHeight: 1.55, color: MENSTRUAL.main }}>
+            点击今天或过去的日期即可记录，再点一次取消；修改会立即保存。
+          </div>
+        )}
+
+        {notice && (
+          <div
+            role="status"
+            style={{
+              marginTop: 10,
+              borderRadius: 10,
+              background: MENSTRUAL.soft,
+              color: MENSTRUAL.deep,
+              fontSize: 11.5,
+              fontWeight: 700,
+              padding: "8px 10px",
+              textAlign: "center",
+            }}
+          >
+            {notice}
+          </div>
+        )}
+
+        {calendarMode === "menstrual" && gapDate && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+              marginTop: 10,
+              padding: "10px 11px",
+              borderRadius: 12,
+              background: "#fff",
+              border: `1px solid ${MENSTRUAL.border}`,
+              color: MENSTRUAL.deep,
+              fontSize: 11.5,
+            }}
+          >
+            <MenstrualPetal size={13} />
+            <span style={{ flex: 1 }}>{formatShortDate(gapDate)}未记录，需要补记吗？</span>
+            <button
+              onClick={fillGap}
+              style={{
+                border: "none",
+                borderRadius: 20,
+                background: MENSTRUAL.main,
+                color: "#fff",
+                padding: "5px 10px",
+                fontSize: 11,
+                fontWeight: 700,
+                fontFamily: fonts.body,
+                cursor: "pointer",
+              }}
+            >
+              补记
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* 选中日详情 */}
-      <div style={{ background: COLORS.card, borderRadius: 16, padding: "16px 18px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", marginTop: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>
-          {selected === todayKey ? "今天" : selected.replace(/-/g, "/")} · {selSched.day}
+      <div
+        style={{
+          background: calendarMode === "menstrual" ? MENSTRUAL.pale : COLORS.card,
+          border: calendarMode === "menstrual" ? `1px solid ${MENSTRUAL.border}` : "1px solid transparent",
+          borderRadius: 16,
+          padding: "16px 18px",
+          boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
+          marginTop: 12,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, fontSize: 13, fontWeight: 700, marginBottom: 10, color: calendarMode === "menstrual" || selectedIsMenstrual ? MENSTRUAL.deep : COLORS.text }}>
+          {(calendarMode === "menstrual" || selectedIsMenstrual) && <MenstrualPetal size={14} />}
+          <span>{selected === todayKey ? "今天" : selected.replace(/-/g, "/")} · {selSched.day}</span>
+          {selectedIsMenstrual && (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "3px 8px",
+                borderRadius: 999,
+                background: MENSTRUAL.soft,
+                color: MENSTRUAL.deep,
+                fontSize: 10.5,
+                fontWeight: 800,
+              }}
+            >
+              <MenstrualPetal size={10} />
+              经期第 {selectedMenstrualDay} 天
+            </span>
+          )}
         </div>
-        {hasAnyData(selRec) || selSched.type === "rest" ? (
+        {calendarMode === "menstrual" ? (
+          selectedIsMenstrual ? (
+            <div style={{ color: MENSTRUAL.deep }}>
+              <div style={{ fontFamily: fonts.title, fontSize: 18, fontWeight: 700 }}>经期第 {selectedMenstrualDay} 天</div>
+              <div style={{ fontSize: 11.5, color: MENSTRUAL.main, marginTop: 5 }}>这天已计入打卡天数。再次点击日期即可取消。</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: 12.5, marginTop: 12 }}>
+                <DetailRow label="训练" value={`经期免训练 · 原计划 ${selSched.title}`} />
+                <DetailRow label="饮水" value={`${selectedWater} / ${WATER_GOAL} 杯`} ok={selectedWater >= WATER_GOAL} />
+                <DetailRow label="饮食" value={mealSummary(selRec)} />
+              </div>
+            </div>
+          ) : (
+            <div style={{ fontSize: 12.5, color: MENSTRUAL.main }}>
+              {selectedIsFuture ? "未来日期暂不记录。" : "这天没有经期记录，点击日期即可添加。"}
+            </div>
+          )
+        ) : selectedIsMenstrual ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: 12.5 }}>
+            <DetailRow label="经期" value={`第 ${selectedMenstrualDay} 天 · 已计入打卡`} />
+            <DetailRow label="训练" value={`经期免训练 · 原计划 ${selSched.title}`} />
+            <DetailRow label="饮水" value={`${selectedWater} / ${WATER_GOAL} 杯`} ok={selectedWater >= WATER_GOAL} />
+            <DetailRow label="饮食" value={mealSummary(selRec)} />
+          </div>
+        ) : selectedHasData ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: 12.5, color: COLORS.textSec }}>
             <DetailRow
               label="训练"
               value={selSched.type === "rest" ? "休息日 · 自动完成" : selRec && selRec.trainingDone ? `已完成 · ${selSched.title}` : `未完成 · ${selSched.title}`}
               ok={selSched.type === "rest" || (selRec && selRec.trainingDone)}
             />
-            <DetailRow label="饮水" value={`${(selRec && selRec.water) || 0} / ${WATER_GOAL} 杯`} ok={((selRec && selRec.water) || 0) >= WATER_GOAL} />
-            <DetailRow label="三餐" value={mealSummary(selRec)} />
+            <DetailRow label="饮水" value={`${selectedWater} / ${WATER_GOAL} 杯`} ok={selectedWater >= WATER_GOAL} />
+            <DetailRow label="饮食" value={mealSummary(selRec)} />
           </div>
         ) : (
           <div style={{ fontSize: 12.5, color: COLORS.textLight }}>这天没有打卡记录。</div>
+        )}
+        {selRec && selRec.foods && selRec.foods.length > 0 && (
+          <div style={{ marginTop: 12 }}>
+            <FoodJar key={selected} foods={selRec.foods} target={kcalTargetFor(selSched)} height={280} />
+          </div>
         )}
       </div>
     </div>
@@ -1425,11 +2169,11 @@ function WeightView({ weights, onChange }) {
 
       <div style={{ background: COLORS.card, borderRadius: 16, padding: "16px 18px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", marginBottom: 16 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
-          <div style={{ flex: "1 1 130px" }}>
+          <div style={{ flex: "1 1 130px", minWidth: 0 }}>
             <label style={inputLabel}>日期</label>
             <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} style={inputBox} />
           </div>
-          <div style={{ flex: "1 1 110px" }}>
+          <div style={{ flex: "1 1 110px", minWidth: 0 }}>
             <label style={inputLabel}>体重 (kg)</label>
             <input type="number" inputMode="decimal" step="0.1" value={val} onChange={(e) => setVal(e.target.value)} placeholder="例如 67.2" style={inputBox} />
           </div>
