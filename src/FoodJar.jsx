@@ -11,18 +11,18 @@ import Matter from "matter-js";
 
 const C = {
   card: "#FFFFFF",
-  accent: "#E07A3A",
-  accentLight: "#F5D5BF",
-  accentSoft: "#FFF0E5",
-  green: "#5A9E6F",
-  blue: "#5B8DB8",
-  blueLight: "#E3EFF8",
-  purple: "#8B7EC8",
-  text: "#2D2A26",
-  textSec: "#6B6560",
-  textLight: "#9B9590",
-  border: "#EDE6DD",
-  divider: "#F0EAE2",
+  accent: "#933B5B",
+  accentLight: "#EBCFDA",
+  accentSoft: "#F8EBF0",
+  green: "#6F8F86",
+  blue: "#7E9F97",
+  blueLight: "#E3ECE8",
+  purple: "#B5728A",
+  text: "#3B2A31",
+  textSec: "#76636A",
+  textLight: "#A8989C",
+  border: "#EADFD2",
+  divider: "#F1E9DD",
 };
 const FONT_TITLE = "'Playfair Display', Georgia, serif";
 const FONT_BODY = "'DM Sans', 'Noto Sans SC', sans-serif";
@@ -342,9 +342,9 @@ function buildBackground(W, H, g, dpr) {
   const ctx = cv.getContext("2d");
   ctx.scale(dpr, dpr);
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#FFF7DF");
-  bg.addColorStop(0.55, "#FBF5E3");
-  bg.addColorStop(1, "#EEF3DC");
+  bg.addColorStop(0, "#FAF5EC");
+  bg.addColorStop(0.55, "#F6F1E6");
+  bg.addColorStop(1, "#E8EEE9");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
   const sun = ctx.createRadialGradient(W * 0.78, 0, 0, W * 0.78, 0, W * 0.9);
@@ -379,21 +379,21 @@ function buildBackground(W, H, g, dpr) {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   };
-  bokeh(W * 0.1, H * 0.08, 40 * g.k, "rgba(255,210,195,0.55)");
-  bokeh(W * 0.9, H * 0.05, 32 * g.k, "rgba(255,230,160,0.6)");
-  bokeh(W * 0.86, H * 0.5, 28 * g.k, "rgba(225,240,200,0.6)");
+  bokeh(W * 0.1, H * 0.08, 40 * g.k, "rgba(240,205,218,0.55)");
+  bokeh(W * 0.9, H * 0.05, 32 * g.k, "rgba(240,228,200,0.6)");
+  bokeh(W * 0.86, H * 0.5, 28 * g.k, "rgba(205,222,214,0.6)");
   bokeh(W * 0.06, H * 0.55, 30 * g.k, "rgba(247,228,180,0.55)");
   // 草地
   const gr = ctx.createLinearGradient(0, g.groundY, 0, H);
-  gr.addColorStop(0, "rgba(221,232,194,0)");
-  gr.addColorStop(0.35, "#DDE8C2");
-  gr.addColorStop(1, "#CFDDB0");
+  gr.addColorStop(0, "rgba(227,214,191,0)");
+  gr.addColorStop(0.35, "#E3D6BF");
+  gr.addColorStop(1, "#D6C7AA");
   ctx.fillStyle = gr;
   ctx.fillRect(0, g.groundY, W, H - g.groundY);
   // 罐子的影子
   const sh = ctx.createRadialGradient(W / 2, g.bottom + 6 * g.k, 0, W / 2, g.bottom + 6 * g.k, 150 * g.k);
-  sh.addColorStop(0, "rgba(120,135,80,0.32)");
-  sh.addColorStop(1, "rgba(120,135,80,0)");
+  sh.addColorStop(0, "rgba(120,105,80,0.32)");
+  sh.addColorStop(1, "rgba(120,105,80,0)");
   ctx.save();
   ctx.translate(0, g.bottom + 6 * g.k);
   ctx.scale(1, 0.12);
@@ -415,14 +415,14 @@ function drawGlass(ctx, W, g) {
   // 玻璃壁
   jarOutline(ctx, g);
   const gf = ctx.createLinearGradient(g.bodyL, 0, g.bodyR, 0);
-  gf.addColorStop(0, "rgba(232,242,228,0.42)");
+  gf.addColorStop(0, "rgba(226,236,231,0.45)");
   gf.addColorStop(0.08, "rgba(255,255,255,0.10)");
   gf.addColorStop(0.5, "rgba(255,255,255,0.02)");
   gf.addColorStop(0.92, "rgba(255,255,255,0.10)");
-  gf.addColorStop(1, "rgba(226,238,221,0.45)");
+  gf.addColorStop(1, "rgba(220,232,226,0.48)");
   ctx.fillStyle = gf;
   ctx.fill();
-  ctx.strokeStyle = "rgba(170,196,165,0.95)";
+  ctx.strokeStyle = "rgba(160,182,172,0.95)";
   ctx.lineWidth = 2.4 * k;
   ctx.stroke();
   // 高光
@@ -483,14 +483,14 @@ function drawGlass(ctx, W, g) {
   roundRectPath(ctx, r.x, r.y, r.w, r.h, 12 * k);
   const rg = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
   rg.addColorStop(0, "#FFFFFF");
-  rg.addColorStop(0.45, "#EEF5E6");
-  rg.addColorStop(0.6, "#DCE8D3");
-  rg.addColorStop(1, "#F7FBF2");
+  rg.addColorStop(0.45, "#EEF3F0");
+  rg.addColorStop(0.6, "#D9E4DE");
+  rg.addColorStop(1, "#F6F9F7");
   ctx.fillStyle = rg;
   ctx.globalAlpha = 0.92;
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = "rgba(180,204,175,0.95)";
+  ctx.strokeStyle = "rgba(165,186,176,0.95)";
   ctx.lineWidth = 2 * k;
   ctx.stroke();
   ctx.strokeStyle = "#fff";
@@ -816,7 +816,7 @@ export function FoodGrid({ foods, store }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
       {list.map((f) => (
-        <div key={f.id} style={{ background: "#FBF8F2", borderRadius: 16, padding: "14px 10px 12px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+        <div key={f.id} style={{ background: "#FAF5EE", borderRadius: 16, padding: "14px 10px 12px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
           <div style={{ height: 120, display: "flex", alignItems: "center", justifyContent: "center", width: "100%" }}>
             <StickerThumb food={f} size={120} />
           </div>
@@ -1105,9 +1105,9 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
           </span>
         </div>
         <div style={{ display: "flex", gap: 12, margin: "14px 2px 12px" }}>
-          {bar("蛋白质", tot.protein, PROTEIN_TARGET, C.accent)}
-          {bar("碳水", tot.carbs, carbTarget, C.blue)}
-          {bar("脂肪", tot.fat, FAT_TARGET, C.purple)}
+          {bar("蛋白质", tot.protein, PROTEIN_TARGET, "#933B5B")}
+          {bar("碳水", tot.carbs, carbTarget, "#B3A882")}
+          {bar("脂肪", tot.fat, FAT_TARGET, "#8FB0A5")}
         </div>
         <div style={{ display: "flex", gap: 4, background: "#F4EEE6", borderRadius: 12, padding: 3, marginBottom: 10 }}>
           <button style={seg(view === "jar")} onClick={() => switchView("jar")}>

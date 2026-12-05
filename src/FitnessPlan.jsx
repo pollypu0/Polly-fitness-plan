@@ -4,34 +4,34 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { FoodLog, FoodJar, foodTotals } from "./FoodJar.jsx";
 
 const COLORS = {
-  bg: "#FDF6EF",
+  bg: "#F8F3EA",
   card: "#FFFFFF",
-  accent: "#E07A3A",
-  accentLight: "#F5D5BF",
-  accentSoft: "#FFF0E5",
-  green: "#5A9E6F",
-  greenLight: "#E8F5E9",
-  greenSoft: "#F0F8F1",
-  blue: "#5B8DB8",
-  blueLight: "#E3EFF8",
-  purple: "#8B7EC8",
-  purpleLight: "#EDE8F8",
-  rest: "#C4A882",
-  restLight: "#F5EDE0",
-  text: "#2D2A26",
-  textSec: "#6B6560",
-  textLight: "#9B9590",
-  border: "#EDE6DD",
-  divider: "#F0EAE2",
+  accent: "#933B5B",
+  accentLight: "#EBCFDA",
+  accentSoft: "#F8EBF0",
+  green: "#6F8F86",
+  greenLight: "#E2EAE5",
+  greenSoft: "#EEF3EF",
+  blue: "#7E9F97",
+  blueLight: "#E3ECE8",
+  purple: "#B5728A",
+  purpleLight: "#F4E6EC",
+  rest: "#9F9679",
+  restLight: "#EEEBE0",
+  text: "#3B2A31",
+  textSec: "#76636A",
+  textLight: "#A8989C",
+  border: "#EADFD2",
+  divider: "#F1E9DD",
 };
 
 const MENSTRUAL = {
-  main: "#B85F78",
-  deep: "#884258",
-  soft: "#F8E8ED",
-  pale: "#FCF4F6",
-  ring: "#D99AAA",
-  border: "#EBC6D0",
+  main: "#B5728A",
+  deep: "#933B5B",
+  soft: "#F5E6EC",
+  pale: "#FBF3F6",
+  ring: "#D9A9BB",
+  border: "#EBCDD8",
 };
 
 const fonts = {
@@ -42,7 +42,7 @@ const fonts = {
 const dayColors = {
   strength: { bg: COLORS.accentSoft, accent: COLORS.accent, badge: COLORS.accentLight },
   cardio: { bg: COLORS.greenSoft, accent: COLORS.green, badge: COLORS.greenLight },
-  rest: { bg: COLORS.restLight, accent: COLORS.rest, badge: "#EDE2D4" },
+  rest: { bg: COLORS.restLight, accent: COLORS.rest, badge: "#E6E1D2" },
 };
 
 const weekSchedule = [
@@ -86,10 +86,10 @@ const trainingDetails = [
     title: "臀腿 A",
     exercises: [
       { section: "力量 约 40 分钟" },
-      { name: "哑铃相扑深蹲", sets: "4 × 12", cue: "脚比肩宽，脚尖外开，膝盖和脚尖同一个方向" },
-      { name: "杠铃臀推", sets: "4 × 12", cue: "上背靠凳，顶到最高点夹臀停 1 秒，肋骨别外翻", alt: "没有杠铃：臀推机，或哑铃压在胯上做" },
-      { name: "罗马尼亚硬拉", sets: "4 × 12", cue: "膝盖微屈，屁股往后推，背挺直，重量贴着腿走", alt: "没有杠铃：两只哑铃做" },
-      { name: "前倾髋外展 超级组", sets: "4 × (12+12)", cue: "上身前倾，先慢 12 次再快 12 次", alt: "没有器材：弹力带套膝盖坐着做" },
+      { name: "宽站距腿推", sets: "4 × 12", cue: "⑧ 腿推机。脚放踏板偏上、比肩宽，脚尖微微外开，用脚跟发力推", alt: "腿推机坏着时：腿屈伸 4 × 12" },
+      { name: "臀推机", sets: "4 × 12", cue: "⑫ 臀推机。腰带系在髋部，顶到大腿和身体成一条线，夹臀停 1 秒，肋骨别外翻" },
+      { name: "腿弯举", sets: "4 × 12", cue: "腿屈伸/腿弯举二合一，用弯举那一边。勾到底停一下，慢慢放回去，别甩" },
+      { name: "前倾髋外展 超级组", sets: "4 × (12+12)", cue: "⑩ 内收外展二合一，用 Abduction（外展）那一边。上身前倾，先慢 12 次再快 12 次" },
     ],
     cardio: { title: "爬坡 20 分钟", detail: "坡度 10 到 12，速度 4.0 到 4.5，稳着走" },
   },
@@ -98,10 +98,10 @@ const trainingDetails = [
     title: "上肢 A（以拉为主）",
     exercises: [
       { section: "力量 约 35 分钟" },
-      { name: "高位下拉", sets: "4 × 10-12", cue: "肩膀先往下沉，手肘往口袋方向拉，身体别后仰太多", alt: "没有器材：弹力带挂高处下拉" },
-      { name: "坐姿划船", sets: "4 × 10-12", cue: "挺胸，手肘贴着身体往后拉，夹背停 1 秒", alt: "没有器材：哑铃单臂划船" },
-      { name: "面拉", sets: "3 × 15", cue: "绳子拉向额头，手肘比手腕高，最后手往外转", alt: "没有绳索：弹力带面拉" },
-      { name: "俯身 YTW", sets: "3 × 每个字母 10", cue: "拇指朝上，用上背发力，别耸肩，1 到 2kg 哑铃" },
+      { name: "高位下拉", sets: "4 × 10-12", cue: "下拉机配宽杆。肩膀先往下沉，手肘往口袋方向拉，身体别后仰太多" },
+      { name: "坐姿划船", sets: "4 × 10-12", cue: "下拉机的划船位，没有就用双拉力器坐着划。挺胸，手肘贴着身体往后拉，夹背停 1 秒" },
+      { name: "面拉", sets: "3 × 15", cue: "双拉力器接绳子，滑轮调到脸的高度。绳子拉向额头，手肘比手腕高，最后手往外转" },
+      { name: "反向飞鸟", sets: "3 × 15", cue: "蝴蝶机 Rear Delt 那一面，面朝机器坐。手臂微屈往两边打开，用上背发力，别耸肩" },
     ],
     cardio: { title: "爬坡 20 分钟", detail: "稳态：坡度 10 到 12，速度 4.2 到 4.5" },
   },
@@ -116,12 +116,12 @@ const trainingDetails = [
     title: "臀腿 B（偏臀）+ 核心",
     exercises: [
       { section: "力量 约 35 分钟" },
-      { name: "保加利亚分腿蹲", sets: "3 × 每边 10", cue: "后脚放凳上，上身微微前倾，更练臀", alt: "没有凳子：哑铃箭步蹲" },
-      { name: "单腿臀桥", sets: "3 × 每边 12", cue: "脚跟发力，顶起停 1 秒，骨盆别歪，可抱一只哑铃" },
-      { name: "腿弯举", sets: "3 × 12", cue: "慢慢放下，别甩", alt: "没有器材：轻一点的哑铃罗马尼亚硬拉" },
-      { name: "髋外展机", sets: "3 × 15", cue: "上身微微前倾，感觉臀侧在用力", alt: "没有器材：弹力带侧走" },
+      { name: "腿推", sets: "3 × 12", cue: "⑧ 腿推机。双脚与肩同宽，膝盖别内扣，推到快伸直就停，膝盖不锁死", alt: "腿推机坏着时：腿屈伸 3 × 12" },
+      { name: "单腿臀桥", sets: "3 × 每边 12", cue: "脚跟发力，顶起停 1 秒，骨盆别歪。太轻就在最高点停 3 秒" },
+      { name: "腿弯举", sets: "3 × 12", cue: "腿屈伸/腿弯举二合一，用弯举那一边。慢慢放下，别甩" },
+      { name: "髋外展机", sets: "3 × 15", cue: "⑩ 内收外展二合一，用外展那一边。上身微微前倾，感觉臀侧在用力" },
       { section: "核心 约 10 分钟" },
-      { name: "卷腹", sets: "3 × 15", cue: "下背贴地，用腹部把肩卷起来，别拽脖子" },
+      { name: "腹部机卷腹", sets: "3 × 15", cue: "⑬ 腹背二合一，用 AB（腹部）那一边。用腹部把上身往下卷，别用手拉" },
       { name: "死虫", sets: "3 × 每边 10", cue: "下背始终贴地，对侧手脚慢慢伸" },
       { name: "平板支撑", sets: "3 × 30-45 秒", cue: "屁股别翘也别塌，正常呼吸" },
     ],
@@ -132,11 +132,11 @@ const trainingDetails = [
     title: "上肢 B（推拉都有）",
     exercises: [
       { section: "力量 约 35 分钟" },
-      { name: "哑铃肩推", sets: "3 × 10-12", cue: "坐着做，核心收紧，别塌腰" },
-      { name: "跪姿俯卧撑", sets: "3 × 8-12", cue: "身体一条直线，胸口贴近地面", alt: "有胸推机也可以用" },
-      { name: "哑铃单臂划船", sets: "3 × 每边 10-12", cue: "手撑凳子，背平，手肘往后上方拉" },
-      { name: "窄握高位下拉", sets: "3 × 12", cue: "掌心相对，拉到胸口上方", alt: "没有器材：弹力带下拉" },
-      { name: "哑铃侧平举", sets: "3 × 15", cue: "手肘微屈，抬到肩膀高度就停，重量轻一点" },
+      { name: "器械推肩", sets: "3 × 10-12", cue: "③ 推胸推肩二合一，用推肩的位置。背贴紧靠垫，核心收紧，别塌腰" },
+      { name: "跪姿俯卧撑", sets: "3 × 8-12", cue: "身体一条直线，胸口贴近地面", alt: "也可以换成 ③ 的推胸，3 × 10-12" },
+      { name: "拉力器单手划船", sets: "3 × 每边 10-12", cue: "双拉力器装单手把手，滑轮调到胸口高度。站稳，手肘往后拉，夹背停 1 秒" },
+      { name: "窄握高位下拉", sets: "3 × 12", cue: "下拉机配窄握把手（旁边架子上有）。掌心相对，拉到胸口上方" },
+      { name: "侧平举机", sets: "3 × 15", cue: "② 侧平举机。手肘微屈，抬到肩膀高度就停，重量轻一点" },
     ],
     cardio: { title: "递增爬坡 25 分钟", detail: "速度 4.2 到 4.8，坡度 8、10、12 每 5 分钟加一档，到顶回到 8 循环。不空腹做。" },
   },
@@ -291,7 +291,7 @@ function PlanScreen({ user, onSignOut }) {
               transition: "all 0.2s ease",
               background: activeTab === t.id ? COLORS.accent : COLORS.card,
               color: activeTab === t.id ? "#fff" : COLORS.textSec,
-              boxShadow: activeTab === t.id ? "0 2px 12px rgba(224,122,58,0.3)" : "0 1px 3px rgba(0,0,0,0.06)",
+              boxShadow: activeTab === t.id ? "0 2px 12px rgba(147,59,91,0.28)" : "0 1px 3px rgba(0,0,0,0.06)",
             }}
           >
             {t.label}
@@ -465,7 +465,7 @@ function TrainingView() {
       <div style={{ marginBottom: 16 }}>
         <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px" }}>训练动作</h2>
         <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0, lineHeight: 1.6 }}>
-          13:30 开始 · 先热身 5 分钟 · 先力量后爬坡 · 组间休息 60 到 90 秒。所有组都能做满上限次数，下次加重：下肢 2.5kg，上肢 1kg。蓝字是缺器材时的替代。
+          13:30 开始 · 先热身 5 分钟 · 先力量后爬坡 · 组间休息 60 到 90 秒。所有组都能做满上限次数，下次加一格配重。绿字是器械坏了时的替代。
         </p>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -645,6 +645,11 @@ function NotesView() {
       icon: "⛰️",
       title: "爬坡要点",
       content: `不扒扶手，不踮脚尖，脚掌整个落地，身体从脚踝往前倾。燃脂心率 ${FAT_BURN_HR}，最舒服是 130 到 140，也就是微喘还能说短句。间歇冲到 150 左右没关系，降回来时让心率回到 140 以下。`,
+    },
+    {
+      icon: "🏋️",
+      title: "器械怎么加重",
+      content: "每个动作先找一个能做满次数、最后两三下有点吃力的重量。每组都能轻松做满，下次就加一格。chocoZAP 的配重一格大多跳 5 公斤，加一格太重的话，先用原来的重量每组多做 2 到 3 次，做稳了再加。每台器械最多用 15 分钟。",
     },
     {
       icon: "🌙",
@@ -1276,11 +1281,11 @@ function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenT
 
       <div
         style={{
-          background: `linear-gradient(135deg, ${COLORS.accent}, #D9662A)`,
+          background: `linear-gradient(135deg, #933B5B, #B5728A)`,
           borderRadius: 20,
           padding: "22px",
           marginBottom: 18,
-          boxShadow: "0 6px 20px rgba(224,122,58,0.28)",
+          boxShadow: "0 6px 20px rgba(147,59,91,0.25)",
           color: "#fff",
           position: "relative",
           overflow: "hidden",
@@ -1311,7 +1316,7 @@ function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenT
               borderRadius: 18,
               padding: "18px",
               marginBottom: 18,
-              boxShadow: "0 5px 18px rgba(184,95,120,0.10)",
+              boxShadow: "0 5px 18px rgba(181,114,138,0.10)",
               color: MENSTRUAL.deep,
             }}
           >
@@ -1324,7 +1329,7 @@ function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenT
                   background: "#fff",
                   display: "grid",
                   placeItems: "center",
-                  boxShadow: "0 2px 8px rgba(184,95,120,0.12)",
+                  boxShadow: "0 2px 8px rgba(181,114,138,0.12)",
                 }}
               >
                 <MenstrualPetal size={18} />
@@ -1412,7 +1417,7 @@ function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenT
                         fontWeight: 700,
                         fontFamily: fonts.body,
                         cursor: "pointer",
-                        boxShadow: "0 3px 10px rgba(184,95,120,0.20)",
+                        boxShadow: "0 3px 10px rgba(181,114,138,0.20)",
                       }}
                     >
                       可以训练
@@ -1653,7 +1658,7 @@ function CalendarBlock({ checkins, todayKey, menstrual, onMenstrualChange }) {
           border: calendarMode === "menstrual" ? `1px solid ${MENSTRUAL.border}` : "1px solid transparent",
           borderRadius: 18,
           padding: "14px 14px 18px",
-          boxShadow: calendarMode === "menstrual" ? "0 5px 18px rgba(184,95,120,0.08)" : "0 1px 4px rgba(0,0,0,0.04)",
+          boxShadow: calendarMode === "menstrual" ? "0 5px 18px rgba(181,114,138,0.08)" : "0 1px 4px rgba(0,0,0,0.04)",
           transition: "all .2s ease",
         }}
       >
