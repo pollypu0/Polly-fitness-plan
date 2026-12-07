@@ -240,6 +240,61 @@ function canvasToBlob(cv) {
   });
 }
 
+// 把轮廓整理得规整一点：均匀取点，凹进去的地方往外补一半，再磨圆
+function resamplePoly(pts, n) {
+  const m = pts.length;
+  const seg = [];
+  let total = 0;
+  for (let i = 0; i < m; i++) {
+    const a = pts[i], b = pts[(i + 1) % m];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    seg.push(d);
+    total += d;
+  }
+  if (total === 0) return pts;
+  const out = [];
+  let i = 0, acc = 0;
+  for (let k = 0; k < n; k++) {
+    const t = (k / n) * total;
+    while (acc + seg[i] < t && i < m - 1) { acc += seg[i]; i++; }
+    const a = pts[i], b = pts[(i + 1) % m];
+    const f = seg[i] ? (t - acc) / seg[i] : 0;
+    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  return out;
+}
+function convexHull(pts) {
+  const p = pts.map((q) => q.slice()).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const q of p) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop(); lower.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop(); upper.push(q); }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+function nearestOnPoly(poly, q) {
+  let best = poly[0], bd = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L)) : 0;
+    const c = [a[0] + dx * t, a[1] + dy * t];
+    const d = (c[0] - q[0]) ** 2 + (c[1] - q[1]) ** 2;
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+function regularizePoly(pts) {
+  let p = resamplePoly(pts, 48);
+  const hull = convexHull(p);
+  if (hull.length >= 3) p = p.map((q) => { const c = nearestOnPoly(hull, q); return [q[0] + (c[0] - q[0]) * 0.5, q[1] + (c[1] - q[1]) * 0.5]; });
+  for (let it = 0; it < 2; it++) {
+    const n = p.length;
+    p = p.map((q, i) => { const a = p[(i - 1 + n) % n], b = p[(i + 1) % n]; return [(a[0] + 2 * q[0] + b[0]) / 4, (a[1] + 2 * q[1] + b[1]) / 4]; });
+  }
+  return p;
+}
+
 // 返回 { blob, url, w, h }；没有位置信息时返回 null
 async function cutSticker(photo, item) {
   const W = photo.width;
@@ -256,7 +311,12 @@ async function cutSticker(photo, item) {
     const pbArea = (pb[2] - pb[0]) * (pb[3] - pb[1]);
     // 轮廓太小或太怪就不用，改用方框
     if (pbArea < 400 || polyArea(pts) < pbArea * 0.35) pts = null;
-    else if (!box) box = pb;
+    else {
+      pts = regularizePoly(pts);
+      const rx = pts.map((p) => p[0]);
+      const ry = pts.map((p) => p[1]);
+      box = [Math.min(...rx), Math.min(...ry), Math.max(...rx), Math.max(...ry)];
+    }
   }
   if (!box) return null;
   const bw = box[2] - box[0];
@@ -1157,7 +1217,7 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={mode === "text" ? 3 : 2}
-            placeholder={mode === "text" ? "写下吃了什么和大概多少，比如：茶餐厅白切鸡饭，饭吃了一半" : "可选：写重量或做法会更准，比如 米饭150g、炒菜放了一勺油"}
+            placeholder={mode === "text" ? "写下吃了什么和大概多少，比如：茶餐厅白切鸡饭，饭吃了一半" : "可选：写名字、重量或吃了多少会更准，比如 无糖豆浆、米饭150g、菠萝包只吃了一半"}
             style={{ ...inputStyle, resize: "vertical", lineHeight: 1.5 }}
           />
           {err && <div style={{ color: "#C0503A", fontSize: 12.5, marginTop: 8 }}>{err}</div>}
