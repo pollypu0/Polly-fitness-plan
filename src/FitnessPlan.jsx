@@ -277,7 +277,7 @@ function PlanScreen({ user, onSignOut }) {
       <div style={{ textAlign: "center", padding: "40px 20px 20px", position: "relative" }}>
         <div style={{ position: "absolute", top: 14, right: 16, display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 11, color: COLORS.textLight, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.email}</span>
-          <button onClick={() => setShowShare(true)} style={{ fontSize: 11, fontWeight: 700, color: "#fff", background: COLORS.accent, border: "none", borderRadius: 20, padding: "5px 10px", cursor: "pointer", fontFamily: fonts.body }}>
+          <button onClick={() => setShowShare(true)} style={{ fontSize: 11, fontWeight: 700, color: "#fff", background: COLORS.accent, border: "none", borderRadius: 20, padding: "5px 10px", cursor: "pointer", fontFamily: fonts.body, display: "none" }}>
             分享给爸爸
           </button>
           <button onClick={onSignOut} style={{ fontSize: 11, fontWeight: 600, color: COLORS.textSec, background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 20, padding: "4px 10px", cursor: "pointer", fontFamily: fonts.body }}>
@@ -1309,7 +1309,7 @@ function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenT
         </div>
       )}
 
-      <DaddyNotesCard notes={daddyNotes.filter((n) => n.day === today)} />
+      {/* <DaddyNotesCard notes={daddyNotes.filter((n) => n.day === today)} /> */}
 
       <div
         style={{
