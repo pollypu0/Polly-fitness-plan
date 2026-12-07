@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { FoodLog, FoodJar, foodTotals } from "./FoodJar.jsx";
 
-const COLORS = {
+export const COLORS = {
   bg: "#F8F3EA",
   card: "#FFFFFF",
   accent: "#933B5B",
@@ -34,12 +34,12 @@ const MENSTRUAL = {
   border: "#EBCDD8",
 };
 
-const fonts = {
+export const fonts = {
   title: "'Playfair Display', Georgia, serif",
   body: "'DM Sans', 'Noto Sans SC', sans-serif",
 };
 
-const dayColors = {
+export const dayColors = {
   strength: { bg: COLORS.accentSoft, accent: COLORS.accent, badge: COLORS.accentLight },
   cardio: { bg: COLORS.greenSoft, accent: COLORS.green, badge: COLORS.greenLight },
   rest: { bg: COLORS.restLight, accent: COLORS.rest, badge: "#E6E1D2" },
@@ -200,16 +200,23 @@ function PlanScreen({ user, onSignOut }) {
   const [weights, setWeights] = useState({});
   const [menstrual, setMenstrual] = useState({ days: {}, restConfirmed: {} });
   const [loaded, setLoaded] = useState(false);
+  const [share, setShare] = useState(null);
+  const [daddyNotes, setDaddyNotes] = useState([]);
+  const [showShare, setShowShare] = useState(false);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [c, w, m] = await Promise.all([
+      const [c, w, m, sh, dn] = await Promise.all([
         loadKey(user.id, "checkins"),
         loadKey(user.id, "weights"),
         loadKey(user.id, "menstrual"),
+        loadKey(user.id, "share"),
+        loadKey(user.id, "daddy_notes"),
       ]);
       if (!alive) return;
+      setShare(sh && sh.token ? sh : null);
+      setDaddyNotes(Array.isArray(dn) ? dn : []);
       setCheckins(c || {});
       setWeights(w || {});
       setMenstrual({
@@ -235,6 +242,21 @@ function PlanScreen({ user, onSignOut }) {
     setMenstrual(next);
     saveKey(user.id, "menstrual", next);
   };
+  const updateShare = (next) => {
+    setShare(next);
+    saveKey(user.id, "share", next || { token: null });
+  };
+
+  // 爸爸的留言由分享页写进数据库，这里只读；切回 App 时重新拉一次
+  useEffect(() => {
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      const dn = await loadKey(user.id, "daddy_notes");
+      if (Array.isArray(dn)) setDaddyNotes(dn);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [user.id]);
 
 
   const tabs = [
@@ -255,6 +277,9 @@ function PlanScreen({ user, onSignOut }) {
       <div style={{ textAlign: "center", padding: "40px 20px 20px", position: "relative" }}>
         <div style={{ position: "absolute", top: 14, right: 16, display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 11, color: COLORS.textLight, maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{user.email}</span>
+          <button onClick={() => setShowShare(true)} style={{ fontSize: 11, fontWeight: 700, color: "#fff", background: COLORS.accent, border: "none", borderRadius: 20, padding: "5px 10px", cursor: "pointer", fontFamily: fonts.body }}>
+            分享给爸爸
+          </button>
           <button onClick={onSignOut} style={{ fontSize: 11, fontWeight: 600, color: COLORS.textSec, background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 20, padding: "4px 10px", cursor: "pointer", fontFamily: fonts.body }}>
             退出
           </button>
@@ -272,6 +297,10 @@ function PlanScreen({ user, onSignOut }) {
           13:30 开练 · 训练日 1500 · 休息日 1350 大卡 · 保护睡眠
         </p>
       </div>
+
+      {showShare && (
+        <SharePanel share={share} onShareChange={updateShare} notes={daddyNotes} onClose={() => setShowShare(false)} />
+      )}
 
       {/* Tabs */}
       <div style={{ display: "flex", gap: 6, padding: "0 16px 16px", overflowX: "auto", scrollbarWidth: "none" }}>
@@ -308,6 +337,7 @@ function PlanScreen({ user, onSignOut }) {
               menstrual={menstrual}
               onMenstrualChange={updateMenstrual}
               onOpenTraining={() => setActiveTab("training")}
+              daddyNotes={daddyNotes}
             />
           ) : (
             <Loading />
@@ -720,22 +750,22 @@ function NotesView() {
 const ML_PER_CUP = 250; // 每杯约 250ml
 
 // —— 日期工具 ——
-function ymd(d) {
+export function ymd(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
-function parseYmd(s) {
+export function parseYmd(s) {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
-function addDays(d, n) {
+export function addDays(d, n) {
   const x = new Date(d);
   x.setDate(x.getDate() + n);
   return x;
 }
-function schedForDate(dateStr) {
+export function schedForDate(dateStr) {
   const idx = (parseYmd(dateStr).getDay() + 6) % 7; // 0=周一 … 6=周日
   return weekSchedule[idx];
 }
@@ -789,7 +819,7 @@ function trainingPreviewForSchedule(sched) {
 
 // —— 打卡判定 ——
 // 喝水目标：训练日 10 杯，休息日 8 杯
-function waterGoalFor(dateStr) {
+export function waterGoalFor(dateStr) {
   return schedForDate(dateStr).type === "rest" ? 8 : 10;
 }
 function emptyDay() {
@@ -878,7 +908,7 @@ const SUPABASE_URL = "https://d7eb0h8g91hmdup7u4d0.baseapi.memfiredb.com";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImV4cCI6MzM1Mjg3MDcyNSwiaWF0IjoxNzc2MDcwNzI1LCJpc3MiOiJzdXBhYmFzZSJ9.POqHCgxmFPbP4epftN515TOYOpo_5_y35wAJLjAEbYw";
 
 const isConfigured = !SUPABASE_URL.includes("你的") && !SUPABASE_ANON_KEY.includes("你的");
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // 识图接口要验证是你本人登录，取当前登录凭证
 async function getAccessToken() {
@@ -903,10 +933,10 @@ const stickerStore = {
   },
 };
 // 训练日 1500 大卡、休息日 1350 大卡
-function kcalTargetFor(sched) {
+export function kcalTargetFor(sched) {
   return sched && sched.type === "rest" ? 1350 : 1500;
 }
-function carbTargetFor(sched) {
+export function carbTargetFor(sched) {
   return sched && sched.type === "rest" ? 125 : 155;
 }
 
@@ -1189,7 +1219,7 @@ function WeightTooltip({ active, payload, label, unit = "kg" }) {
 }
 
 /* ---------------- 每日打卡 ---------------- */
-function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenTraining }) {
+function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenTraining, daddyNotes = [] }) {
   const today = ymd(new Date());
   const WATER_GOAL = waterGoalFor(today);
   const rec = checkins[today] || emptyDay();
@@ -1278,6 +1308,8 @@ function CheckinView({ checkins, onChange, menstrual, onMenstrualChange, onOpenT
           </button>
         </div>
       )}
+
+      <DaddyNotesCard notes={daddyNotes.filter((n) => n.day === today)} />
 
       <div
         style={{
@@ -1980,10 +2012,10 @@ function CalendarBlock({ checkins, todayKey, menstrual, onMenstrualChange }) {
 
 /* ---------------- 体重记录 ---------------- */
 // 体重数据兼容旧格式：旧的是 { 日期: 体重 }，新的是 { 日期: { w: 体重, bf: 体脂率 } }
-function wOf(v) {
+export function wOf(v) {
   return typeof v === "number" ? v : v && typeof v.w === "number" ? v.w : null;
 }
-function bfOf(v) {
+export function bfOf(v) {
   return v && typeof v === "object" && typeof v.bf === "number" ? v.bf : null;
 }
 function weekStartKey(dateStr) {
@@ -2222,6 +2254,97 @@ function WeightView({ weights, onChange }) {
       )}
       <div style={{ fontSize: 11.5, color: COLORS.textLight, marginTop: 12, lineHeight: 1.6, textAlign: "center" }}>
         以前每天记的数据也保留着，图上按周合并成一个点。
+      </div>
+    </div>
+  );
+}
+
+
+/* ---------------- 分享给爸爸 ----------------
+   分享链接里带一串随机口令，存在 app_data 的 share 键里。
+   拿到链接的人通过数据库函数 get_shared 只读你的打卡、饮食、体重（不含经期），
+   并能用 add_shared_note 留言，留言存在 daddy_notes 键里。 */
+function newShareToken() {
+  const bytes = new Uint8Array(18);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function DaddyNotesCard({ notes }) {
+  if (!notes || !notes.length) return null;
+  return (
+    <div style={{ background: COLORS.card, border: `1px solid ${COLORS.accentLight}`, borderRadius: 18, padding: "14px 16px", marginBottom: 16, boxShadow: "0 4px 14px rgba(147,59,91,0.08)" }}>
+      <div style={{ fontSize: 11, letterSpacing: 2, fontWeight: 700, color: COLORS.accent, marginBottom: 8 }}>爸爸的留言</div>
+      {notes.map((n) => (
+        <div key={n.id} style={{ fontSize: 13.5, lineHeight: 1.6, color: COLORS.text, padding: "6px 0", borderTop: `1px solid ${COLORS.divider}` }}>
+          {n.text}
+          <div style={{ fontSize: 10.5, color: COLORS.textLight, marginTop: 2 }}>{(n.at || "").replace("T", " ")}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SharePanel({ share, onShareChange, notes, onClose }) {
+  const [copied, setCopied] = useState(false);
+  const [confirmStop, setConfirmStop] = useState(false);
+  const link = share && share.token ? `${window.location.origin}/?share=${share.token}` : "";
+  const make = () => {
+    onShareChange({ token: newShareToken(), createdAt: new Date().toISOString() });
+    setCopied(false);
+    setConfirmStop(false);
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const recent = (notes || []).slice(-8).reverse();
+  const btn = (bg, color) => ({ border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: fonts.body, background: bg, color });
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(59,42,49,0.35)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 380, maxHeight: "85vh", overflowY: "auto", background: COLORS.bg, borderRadius: 20, padding: "22px 20px", boxShadow: "0 10px 40px rgba(0,0,0,0.18)" }}>
+        <div style={{ display: "flex", alignItems: "center", marginBottom: 10 }}>
+          <div style={{ fontFamily: fonts.title, fontSize: 20, fontWeight: 800, flex: 1 }}>分享给爸爸</div>
+          <button onClick={onClose} style={{ border: "none", background: "none", fontSize: 20, color: COLORS.textSec, cursor: "pointer" }} aria-label="关闭">×</button>
+        </div>
+        <div style={{ fontSize: 12.5, color: COLORS.textSec, lineHeight: 1.7, marginBottom: 14 }}>
+          打开链接能看到你每天的饮食、训练、喝水和体重，还能给你留言。经期记录不会分享。拿到链接的人都能看，只发给爸爸。
+        </div>
+
+        {link ? (
+          <>
+            <div style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: "10px 12px", fontSize: 12, wordBreak: "break-all", color: COLORS.text, marginBottom: 10 }}>{link}</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+              <button onClick={copy} style={btn(COLORS.accent, "#fff")}>{copied ? "已复制" : "复制链接"}</button>
+              <button onClick={make} style={btn(COLORS.card, COLORS.textSec)}>换一个链接</button>
+              {confirmStop ? (
+                <button onClick={() => { onShareChange(null); setConfirmStop(false); }} style={btn("#C0625A", "#fff")}>确定关闭</button>
+              ) : (
+                <button onClick={() => setConfirmStop(true)} style={btn(COLORS.card, COLORS.textSec)}>关闭分享</button>
+              )}
+            </div>
+            <div style={{ fontSize: 11, color: COLORS.textLight, lineHeight: 1.6 }}>换链接或关闭分享后，旧链接马上失效。</div>
+          </>
+        ) : (
+          <button onClick={make} style={{ ...btn(COLORS.accent, "#fff"), width: "100%" }}>生成分享链接</button>
+        )}
+
+        <div style={{ fontSize: 11, letterSpacing: 2, fontWeight: 700, color: COLORS.accent, margin: "20px 0 8px" }}>最近的留言</div>
+        {recent.length ? (
+          recent.map((n) => (
+            <div key={n.id} style={{ background: COLORS.card, borderRadius: 12, padding: "9px 12px", marginBottom: 6, fontSize: 13, lineHeight: 1.6 }}>
+              {n.text}
+              <div style={{ fontSize: 10.5, color: COLORS.textLight, marginTop: 2 }}>{n.day} · 留于 {(n.at || "").replace("T", " ")}</div>
+            </div>
+          ))
+        ) : (
+          <div style={{ fontSize: 12, color: COLORS.textLight }}>还没有留言。</div>
+        )}
       </div>
     </div>
   );
