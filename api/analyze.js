@@ -32,9 +32,14 @@ const PROMPT = `你是一名注册营养师，帮用户估算她这一口吃的�
    贴纸要形状简单、边缘圆润：只圈食物和容器的主体。杯子的把手、吸管、勺子、筷子、刀叉、手、包装袋撕开的边角和其他细长的突出部分都不要圈进去。带把手的杯子只圈杯身。
    box_2d 是 [ymin, xmin, ymax, xmax]，框住的范围和 outline 一样，也只框主体。
    没有照片时不要这两项。
+9. 照片里有两份或以上食物时，再给一个 meal，代表这一整餐：
+   meal.name 是这一餐的简短名字，比如"茶餐厅午餐"、"白切鸡饭套餐"，用户写了说明就照用户的叫法；
+   meal.outline 把这一餐所有食物和碗盘一起圈成一张贴纸，像把整个托盘或这一桌饭剪下来，形状简单圆润，20 到 32 个点，先 y 后 x；
+   meal.box_2d 框住同样的范围。把手、吸管、餐具、手照样不圈。
+   没有照片、但写了两样以上时，meal 只给 name。只有一份食物时不要 meal。
 
 只输出 JSON，格式：
-{"items":[{"name":"番茄鸡蛋面","grams":450,"kcal":485,"protein":18,"carbs":70,"fat":14,"sticker":"noodles","confidence":"medium","box_2d":[120,80,520,560],"outline":[[130,300],[150,420],[300,550],[480,420],[500,300],[470,150],[300,90],[160,170]]}],"note":"一句话说明估算依据或不确定的地方"}`;
+{"items":[{"name":"番茄鸡蛋面","grams":450,"kcal":485,"protein":18,"carbs":70,"fat":14,"sticker":"noodles","confidence":"medium","box_2d":[120,80,520,560],"outline":[[130,300],[150,420],[300,550],[480,420],[500,300],[470,150],[300,90],[160,170]]}],"meal":{"name":"番茄鸡蛋面午餐","box_2d":[100,60,560,600],"outline":[[110,300],[140,460],[320,590],[540,430],[550,280],[480,120],[300,70],[150,150]]},"note":"一句话说明估算依据或不确定的地方"}`;
 
 async function verifyUser(req) {
   const auth = req.headers["authorization"] || "";
@@ -87,6 +92,10 @@ function clean(data) {
       box: cleanBox(it.box_2d),
       outline: cleanOutline(it.outline),
     })),
+    meal:
+      data && data.meal && typeof data.meal === "object"
+        ? { name: String(data.meal.name || "").slice(0, 30), box: cleanBox(data.meal.box_2d), outline: cleanOutline(data.meal.outline) }
+        : null,
     note: String((data && data.note) || "").slice(0, 200),
   };
 }

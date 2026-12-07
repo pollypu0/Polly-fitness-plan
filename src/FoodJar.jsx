@@ -772,7 +772,7 @@ export function FoodJar({ foods, target, store }) {
 
   useEffect(() => {
     if (!tip) return undefined;
-    const t = setTimeout(() => setTip(null), 2600);
+    const t = setTimeout(() => setTip(null), tip.f.parts ? 4500 : 2600);
     return () => clearTimeout(t);
   }, [tip]);
 
@@ -790,7 +790,7 @@ export function FoodJar({ foods, target, store }) {
             style={{
               position: "absolute",
               left: Math.max(8, Math.min((width || 300) - 158, tip.x - 75)),
-              top: Math.max(4, tip.y - 62),
+              top: Math.max(4, tip.y - 62 - (tip.f.parts ? Math.min(6, tip.f.parts.length) * 17 : 0)),
               width: 150,
               background: "rgba(45,42,38,0.9)",
               color: "#fff",
@@ -804,9 +804,16 @@ export function FoodJar({ foods, target, store }) {
           >
             <div style={{ fontWeight: 700, fontSize: 13 }}>{tip.f.name}</div>
             <div>
-              {tip.f.grams ? `${tip.f.grams}g · ` : ""}
+              {tip.f.grams && !tip.f.parts ? `${tip.f.grams}g · ` : ""}
               {Math.round(tip.f.kcal)} 大卡
             </div>
+            {tip.f.parts &&
+              tip.f.parts.slice(0, 6).map((x, k) => (
+                <div key={k} style={{ fontSize: 11, opacity: 0.85, display: "flex", justifyContent: "space-between", gap: 6 }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.name}</span>
+                  <span>{Math.round(x.kcal)}</span>
+                </div>
+              ))}
           </div>
         )}
         <button
@@ -882,6 +889,11 @@ export function FoodGrid({ foods, store }) {
           </div>
           <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text, marginTop: 8, lineHeight: 1.35 }}>{f.name}</div>
           <div style={{ fontSize: 12, color: C.textLight, marginTop: 2 }}>{Math.round(f.kcal)} kcal</div>
+          {f.parts && (
+            <div style={{ fontSize: 11, color: C.textSec, marginTop: 4, lineHeight: 1.45 }}>
+              {f.parts.map((x) => `${x.name} ${Math.round(x.kcal)}`).join(" · ")}
+            </div>
+          )}
         </div>
       ))}
     </div>
@@ -933,7 +945,10 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
   const showLow = list.length > 0 && tot.kcal < BMR && (isPastDay || hour >= 20);
 
   const reset = () => {
-    if (draft) draft.items.forEach((it) => it.cut && URL.revokeObjectURL(it.cut.url));
+    if (draft) {
+      draft.items.forEach((it) => it.cut && URL.revokeObjectURL(it.cut.url));
+      if (draft.mealCut) URL.revokeObjectURL(draft.mealCut.url);
+    }
     setMode(null);
     setPhoto(null);
     setNote("");
@@ -977,9 +992,23 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
       if (!r.ok) throw new Error(j.error || `识别失败（${r.status}）`);
       if (!j.items || !j.items.length) throw new Error("没认出食物，换个角度拍，或者加一句备注再试");
       let items = j.items.map((it) => ({ ...it, base: { ...it }, cut: null }));
+      const meal = j.meal || null;
+      let mealCut = null;
       if (mode === "photo" && photo) {
         setBusy("正在剪贴纸…");
         const img = await loadImage(photo);
+        if (items.length > 1) {
+          let mb = meal && meal.box;
+          if (!mb) {
+            const bs = items.map((it) => it.box).filter(Boolean);
+            if (bs.length) mb = [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
+          }
+          try {
+            mealCut = mb ? await cutSticker(img, { box: mb, outline: meal && meal.outline }) : null;
+          } catch {
+            mealCut = null;
+          }
+        }
         items = await Promise.all(
           items.map(async (it) => {
             try {
@@ -990,7 +1019,8 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
           })
         );
       }
-      setDraft({ items, note: j.note || "", fallback: !!j.fallback });
+      const mealName = (meal && meal.name) || items.map((it) => it.name).join("、").slice(0, 30);
+      setDraft({ items, note: j.note || "", fallback: !!j.fallback, merge: items.length > 1, mealName, mealCut });
     } catch (ex) {
       setErr(ex.message || "识别失败，稍后再试");
     } finally {
@@ -1031,6 +1061,56 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
     setBusy("正在放进罐子…");
     const t = nowHHMM();
     const ready = draft.items.filter((it) => String(it.name || "").trim());
+    const uploadCut = async (food, cut) => {
+      if (!cut || !store) return;
+      try {
+        const ext = cut.blob.type === "image/webp" ? "webp" : "png";
+        const path = await store.upload(`${food.id}.${ext}`, cut.blob);
+        if (path) {
+          urlCache.set(path, { url: cut.url, exp: Date.now() + 30 * 60 * 1000 });
+          Object.assign(food, { img: path, iw: cut.w, ih: cut.h });
+        }
+      } catch {
+        /* 上传失败就用小图标 */
+      }
+    };
+    if (draft.merge && ready.length > 1) {
+      const parts = ready.map((it) => ({
+        name: String(it.name).trim().slice(0, 30),
+        grams: r1(it.grams),
+        kcal: Math.round(Number(it.kcal) || 0),
+        protein: r1(it.protein),
+        carbs: r1(it.carbs),
+        fat: r1(it.fat),
+      }));
+      const sum = (k) => parts.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+      const biggest = ready.slice().sort((a, b) => (Number(b.kcal) || 0) - (Number(a.kcal) || 0))[0];
+      const meal = {
+        id: uid(),
+        t,
+        slot: slotForTime(t),
+        name: String(draft.mealName || "").trim().slice(0, 30) || parts.map((x) => x.name).join("、").slice(0, 30),
+        grams: r1(sum("grams")),
+        kcal: Math.round(sum("kcal")),
+        protein: r1(sum("protein")),
+        carbs: r1(sum("carbs")),
+        fat: r1(sum("fat")),
+        sticker: (biggest && biggest.sticker) || "other",
+        parts,
+      };
+      await uploadCut(meal, draft.mealCut);
+      ready.forEach((it) => it.cut && URL.revokeObjectURL(it.cut.url));
+      onChange([...list, meal]);
+      setMode(null);
+      setPhoto(null);
+      setNote("");
+      setDraft(null);
+      setErr("");
+      setBusy("");
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
+    if (draft.mealCut) URL.revokeObjectURL(draft.mealCut.url);
     const added = await Promise.all(
       ready.map(async (it) => {
         const id = uid();
@@ -1104,6 +1184,18 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
     );
   };
 
+  const segBtn = (on) => ({
+    border: "none",
+    borderRadius: 10,
+    padding: "8px 6px",
+    fontSize: 13,
+    fontWeight: 700,
+    cursor: "pointer",
+    fontFamily: FONT_BODY,
+    background: on ? C.card : "transparent",
+    color: on ? C.accent : C.textSec,
+    boxShadow: on ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+  });
   const btn = (primary) => ({
     border: primary ? "none" : `1px solid ${C.border}`,
     background: primary ? C.accent : C.card,
@@ -1245,6 +1337,29 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
               今天主力模型的免费额度用完了，这次用的是备用模型，结果仅供参考。
             </div>
           )}
+          {draft.items.length > 1 && (
+            <div style={{ display: "flex", background: C.divider, borderRadius: 12, padding: 3, marginBottom: 10 }}>
+              <button style={{ ...segBtn(draft.merge), flex: 1 }} onClick={() => setDraft((d) => ({ ...d, merge: true }))}>
+                合成一餐
+              </button>
+              <button style={{ ...segBtn(!draft.merge), flex: 1 }} onClick={() => setDraft((d) => ({ ...d, merge: false }))}>
+                分开记
+              </button>
+            </div>
+          )}
+          {draft.items.length > 1 && draft.merge && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, background: C.accentSoft, borderRadius: 12, padding: 10, marginBottom: 8 }}>
+              {draft.mealCut ? (
+                <img src={draft.mealCut.url} alt="" style={{ width: 64, height: 64, objectFit: "contain", flexShrink: 0 }} />
+              ) : null}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <input aria-label="这一餐的名字" value={draft.mealName} onChange={(e) => setDraft((d) => ({ ...d, mealName: e.target.value.slice(0, 30) }))} style={{ ...inputStyle, padding: "7px 8px" }} />
+                <div style={{ fontSize: 12, color: C.textSec, marginTop: 6 }}>
+                  一共 {Math.round(draft.items.reduce((a, it) => a + (Number(it.kcal) || 0), 0))} 大卡 · 记成一条、一张贴纸，下面是每样的明细
+                </div>
+              </div>
+            </div>
+          )}
           {draft.items.map((it, i) => (
             <div key={i} style={{ display: "grid", gridTemplateColumns: "52px minmax(0,1fr) 62px 62px 28px", gap: 6, alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${C.divider}` }}>
               {it.cut ? (
@@ -1307,6 +1422,9 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
                             protein: r1(f.protein * ratio),
                             carbs: r1(f.carbs * ratio),
                             fat: r1(f.fat * ratio),
+                            ...(f.parts
+                              ? { parts: f.parts.map((x) => ({ ...x, grams: r1(x.grams * ratio), kcal: Math.round(x.kcal * ratio), protein: r1(x.protein * ratio), carbs: r1(x.carbs * ratio), fat: r1(x.fat * ratio) })) }
+                              : {}),
                           });
                         }}
                         style={{ ...inputStyle, padding: "6px" }}
@@ -1324,8 +1442,13 @@ export function FoodLog({ foods, onChange, target, carbTarget, getToken, store, 
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</div>
                         <div style={{ fontSize: 11, color: C.textLight }}>
-                          {f.t} · {f.grams ? `${f.grams}g · ` : ""}蛋白 {Math.round(f.protein)}g
+                          {f.t} · {f.parts ? `${f.parts.length} 样 · ` : f.grams ? `${f.grams}g · ` : ""}蛋白 {Math.round(f.protein)}g
                         </div>
+                        {f.parts && (
+                          <div style={{ fontSize: 11, color: C.textSec, lineHeight: 1.5, marginTop: 2 }}>
+                            {f.parts.map((x) => `${x.name} ${Math.round(x.kcal)}`).join(" · ")}
+                          </div>
+                        )}
                       </div>
                       <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" }}>{Math.round(f.kcal)}</span>
                       <button onClick={() => setEditId(f.id)} style={{ border: "none", background: "none", color: C.textSec, fontSize: 12, cursor: "pointer", padding: "8px 4px" }}>
