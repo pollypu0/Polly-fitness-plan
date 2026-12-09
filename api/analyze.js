@@ -41,6 +41,16 @@ const PROMPT = `你是一名注册营养师，帮用户估算她这一口吃的�
 只输出 JSON，格式：
 {"items":[{"name":"番茄鸡蛋面","grams":450,"kcal":485,"protein":18,"carbs":70,"fat":14,"sticker":"noodles","confidence":"medium","box_2d":[120,80,520,560],"outline":[[130,300],[150,420],[300,550],[480,420],[500,300],[470,150],[300,90],[160,170]]}],"meal":{"name":"番茄鸡蛋面午餐","box_2d":[100,60,560,600],"outline":[[110,300],[140,460],[320,590],[540,430],[550,280],[480,120],[300,70],[150,150]]},"note":"一句话说明估算依据或不确定的地方"}`;
 
+const WEEKLY_PROMPT = `你是用户的营养师兼健身教练，帮她看这一周的记录，写一段点评。
+她在减脂：训练日目标 1500 大卡、休息日 1350 大卡，蛋白质每天 110g，基础代谢 1310 大卡。她以前很容易被体重数字搞得焦虑，所以体重只看三周平均的走向，不要拿一次称重下结论。
+要求：
+1. 用简体中文，口语，短句，像朋友聊天。3 到 5 句话。
+2. 先说一件这周做得好的具体事情，再说最需要改的一到两件，每件给一个下周能直接照做的建议。
+3. 有哪天吃得低于基础代谢，要提醒她别吃太少，不要夸她吃得少。
+4. 记录少的天数不要乱猜，只说记录到的。
+5. 不要用破折号，不要排比句，不要说教。
+只输出 JSON：{"comment":"..."}`;
+
 async function verifyUser(req) {
   const auth = req.headers["authorization"] || "";
   if (!auth.startsWith("Bearer ")) return false;
@@ -117,16 +127,17 @@ export default async function handler(req, res) {
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
   const note = String(body.note || "").slice(0, 300);
+  const weekly = typeof body.weekly === "string" ? body.weekly.slice(0, 4000) : "";
   const image = typeof body.image === "string" ? body.image : "";
   const m = image.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
-  if (!m && !note.trim()) {
+  if (!weekly && !m && !note.trim()) {
     res.status(400).json({ error: "没有收到照片或文字" });
     return;
   }
 
-  const parts = [{ text: PROMPT }];
-  if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
-  parts.push({ text: note.trim() ? `用户写的说明（以这个为准）：${note}` : "用户没有写文字说明。" });
+  const parts = weekly ? [{ text: `${WEEKLY_PROMPT}\n\n这一周的记录：\n${weekly}` }] : [{ text: PROMPT }];
+  if (!weekly && m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
+  if (!weekly) parts.push({ text: note.trim() ? `用户写的说明（以这个为准）：${note}` : "用户没有写文字说明。" });
 
   // 免费额度每个模型分开算：Flash 各 20 次/天，Flash Lite 各 500 次/天。前面的用完自动换下一个。
   const MAIN = [process.env.GEMINI_MODEL, "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview"].filter(Boolean);
@@ -159,6 +170,10 @@ export default async function handler(req, res) {
       const s = text.indexOf("{");
       const e = text.lastIndexOf("}");
       const data = JSON.parse(text.slice(s, e + 1));
+      if (weekly) {
+        res.status(200).json({ comment: String((data && data.comment) || "").slice(0, 800), model });
+        return;
+      }
       res.status(200).json({ ...clean(data), model, fallback: LITE.includes(model) });
       return;
     } catch (err) {

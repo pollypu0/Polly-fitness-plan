@@ -362,12 +362,13 @@ async function cutSticker(photo, item) {
    坐标按 360 宽的小样设计，再按实际宽度缩放
    ============================================================ */
 
-function jarGeom(W) {
+function jarGeom(W, extra = 0) {
   const k = W / 360;
   const Y = (y) => (y - 66) * k;
+  const ex = extra * k;
   return {
     k,
-    H: Math.round(494 * k),
+    H: Math.round(494 * k + ex),
     rim: { x: 52 * k, y: Y(136), w: 256 * k, h: 40 * k },
     neckL: 64 * k,
     neckR: 296 * k,
@@ -375,10 +376,10 @@ function jarGeom(W) {
     bodyL: 42 * k,
     bodyR: 318 * k,
     shoulderY: Y(222),
-    bottom: Y(528),
+    bottom: Y(528) + ex,
     corner: 50 * k,
     lineY: Y(300),
-    groundY: Y(470),
+    groundY: Y(470) + ex,
   };
 }
 
@@ -537,7 +538,7 @@ function drawGlass(ctx, W, g) {
   ctx.font = `700 ${11 * k}px ${FONT_BODY}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("今日目标", tx + tw / 2, g.lineY + 0.5);
+  ctx.fillText(g.label || "今日目标", tx + tw / 2, g.lineY + 0.5);
   // 厚玻璃瓶口
   const r = g.rim;
   roundRectPath(ctx, r.x, r.y, r.w, r.h, 12 * k);
@@ -570,7 +571,7 @@ function drawGlass(ctx, W, g) {
   ctx.globalAlpha = 1;
 }
 
-export function FoodJar({ foods, target, store }) {
+export function FoodJar({ foods, target, store, tall = false, label = "今日目标" }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const worldRef = useRef(null);
@@ -594,7 +595,8 @@ export function FoodJar({ foods, target, store }) {
     const canvas = canvasRef.current;
     if (!canvas || !width) return undefined;
     const W = width;
-    const g = jarGeom(W);
+    const g = jarGeom(W, tall ? 330 : 0);
+    g.label = label;
     const H = g.H;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     canvas.width = W * dpr;
@@ -696,7 +698,7 @@ export function FoodJar({ foods, target, store }) {
       Matter.Engine.clear(engine);
       worldRef.current = null;
     };
-  }, [width, target]);
+  }, [width, target, tall, label]);
 
   // 食物变化：新的掉下来，删掉的拿走，改了的换大小
   useEffect(() => {
@@ -739,10 +741,10 @@ export function FoodJar({ foods, target, store }) {
       };
       if (fresh) {
         setTimeout(spawn, delay);
-        delay += 120;
+        delay += tall ? 70 : 120;
       } else spawn();
     });
-  }, [foods, width, target]);
+  }, [foods, width, target, tall, label]);
 
   const shake = () => {
     const st = worldRef.current;
@@ -802,7 +804,10 @@ export function FoodJar({ foods, target, store }) {
               boxShadow: "0 4px 14px rgba(0,0,0,0.18)",
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: 13 }}>{tip.f.name}</div>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>
+              {tip.f.dayLabel ? `${tip.f.dayLabel} · ` : ""}
+              {tip.f.name}
+            </div>
             <div>
               {tip.f.grams && !tip.f.parts ? `${tip.f.grams}g · ` : ""}
               {Math.round(tip.f.kcal)} 大卡

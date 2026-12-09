@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { FoodLog, FoodJar, foodTotals } from "./FoodJar.jsx";
+import { FoodLog, FoodJar, foodTotals, BMR } from "./FoodJar.jsx";
 
 export const COLORS = {
   bg: "#F8F3EA",
@@ -202,18 +202,21 @@ function PlanScreen({ user, onSignOut }) {
   const [loaded, setLoaded] = useState(false);
   const [share, setShare] = useState(null);
   const [daddyNotes, setDaddyNotes] = useState([]);
+  const [weeklyNotes, setWeeklyNotes] = useState({});
   const [showShare, setShowShare] = useState(false);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [c, w, m, sh, dn] = await Promise.all([
+      const [c, w, m, sh, dn, wn] = await Promise.all([
         loadKey(user.id, "checkins"),
         loadKey(user.id, "weights"),
         loadKey(user.id, "menstrual"),
         loadKey(user.id, "share"),
         loadKey(user.id, "daddy_notes"),
+        loadKey(user.id, "weekly_notes"),
       ]);
+      setWeeklyNotes(wn && typeof wn === "object" ? wn : {});
       if (!alive) return;
       setShare(sh && sh.token ? sh : null);
       setDaddyNotes(Array.isArray(dn) ? dn : []);
@@ -242,6 +245,10 @@ function PlanScreen({ user, onSignOut }) {
     setMenstrual(next);
     saveKey(user.id, "menstrual", next);
   };
+  const updateWeeklyNotes = (next) => {
+    setWeeklyNotes(next);
+    saveKey(user.id, "weekly_notes", next);
+  };
   const updateShare = (next) => {
     setShare(next);
     saveKey(user.id, "share", next || { token: null });
@@ -261,6 +268,7 @@ function PlanScreen({ user, onSignOut }) {
 
   const tabs = [
     { id: "checkin", label: "每日打卡" },
+    { id: "week", label: "本周" },
     { id: "weight", label: "体重记录" },
     { id: "schedule", label: "周计划" },
     { id: "diet", label: "饮食标准" },
@@ -339,6 +347,12 @@ function PlanScreen({ user, onSignOut }) {
               onOpenTraining={() => setActiveTab("training")}
               daddyNotes={daddyNotes}
             />
+          ) : (
+            <Loading />
+          ))}
+        {activeTab === "week" &&
+          (loaded ? (
+            <WeekView checkins={checkins} weights={weights} menstrual={menstrual} notes={weeklyNotes} onNotesChange={updateWeeklyNotes} />
           ) : (
             <Loading />
           ))}
@@ -2012,6 +2026,274 @@ function CalendarBlock({ checkins, todayKey, menstrual, onMenstrualChange }) {
 
 /* ---------------- 体重记录 ---------------- */
 // 体重数据兼容旧格式：旧的是 { 日期: 体重 }，新的是 { 日期: { w: 体重, bf: 体脂率 } }
+/* ============================================================
+   本周：一周的大罐子 + 总结
+   ============================================================ */
+const WEEK_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+
+function WeekCard({ title, children }) {
+  return (
+    <div style={{ background: COLORS.card, borderRadius: 16, padding: "14px 16px", boxShadow: "0 1px 4px rgba(0,0,0,0.04)", marginBottom: 12 }}>
+      {title && <div style={{ fontSize: 14, fontWeight: 700, color: COLORS.text, marginBottom: 10 }}>{title}</div>}
+      {children}
+    </div>
+  );
+}
+function WeekStat({ big, unit, label, sub }) {
+  return (
+    <div style={{ flex: 1, minWidth: 0, background: COLORS.bg, borderRadius: 12, padding: "10px 8px", textAlign: "center" }}>
+      <div style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, color: COLORS.text, lineHeight: 1.1 }}>
+        {big}
+        {unit && <span style={{ fontFamily: fonts.body, fontSize: 12, fontWeight: 600, color: COLORS.textSec, marginLeft: 2 }}>{unit}</span>}
+      </div>
+      <div style={{ fontSize: 11.5, color: COLORS.textSec, marginTop: 4 }}>{label}</div>
+      {sub && <div style={{ fontSize: 10.5, color: COLORS.textLight, marginTop: 2 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function WeekView({ checkins, weights, menstrual, notes, onNotesChange }) {
+  const todayKey = ymd(new Date());
+  const thisWeek = weekStartKey(todayKey);
+  const [ws, setWs] = useState(thisWeek);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const isCurrent = ws === thisWeek;
+  const endKey = ymd(addDays(parseYmd(ws), 6));
+  const mDays = (menstrual && menstrual.days) || {};
+
+  const days = WEEK_LABELS.map((lab, i) => {
+    const key = ymd(addDays(parseYmd(ws), i));
+    const rec = checkins[key];
+    const fl = (rec && rec.foods) || [];
+    const sched = schedForDate(key);
+    return { key, lab, rec, sched, foods: fl, t: foodTotals(fl), target: kcalTargetFor(sched), past: key < todayKey, elapsed: key <= todayKey };
+  });
+  const foods = useMemo(() => {
+    const out = [];
+    days.forEach((d) => d.foods.forEach((f) => out.push({ ...f, dayLabel: d.lab })));
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkins, ws]);
+  const weekTarget = days.reduce((a, d) => a + d.target, 0);
+  const elapsed = days.filter((d) => d.elapsed);
+  const recDays = days.filter((d) => d.foods.length > 0);
+  const sum = (k) => recDays.reduce((a, d) => a + d.t[k], 0);
+  const avg = (k) => (recDays.length ? sum(k) / recDays.length : 0);
+  const totalKcal = Math.round(sum("kcal"));
+  const proteinDays = recDays.filter((d) => d.t.protein >= 110).length;
+  const lowDays = recDays.filter((d) => d.past && d.t.kcal < BMR);
+  const planned = days.filter((d) => d.sched.type !== "rest");
+  const trained = planned.filter((d) => d.rec && d.rec.trainingDone).length;
+  const waterOK = elapsed.filter((d) => ((d.rec && d.rec.water) || 0) >= waterGoalFor(d.key)).length;
+  const checked = elapsed.filter((d) => hasAnyData(d.rec) || mDays[d.key]).length;
+
+  // 体重：这周的读数，以及三周平均和上一个三周平均
+  const wKeys = Object.keys(weights || {}).filter((k) => k >= ws && k <= endKey && wOf(weights[k]) != null).sort();
+  const wEntry = wKeys.length ? weights[wKeys[wKeys.length - 1]] : null;
+  const avgRange = (from, to) => {
+    const v = Object.keys(weights || {}).filter((k) => k >= from && k <= to).map((k) => wOf(weights[k])).filter((x) => x != null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  };
+  const cur3 = avgRange(ymd(addDays(parseYmd(ws), -14)), endKey);
+  const prev3 = avgRange(ymd(addDays(parseYmd(ws), -21)), ymd(addDays(parseYmd(ws), -1)));
+
+  // 吃得最多的
+  const counts = {};
+  foods.forEach((f) => (f.parts && f.parts.length ? f.parts : [f]).forEach((x) => {
+    const n = String(x.name || "").trim();
+    if (n) counts[n] = (counts[n] || 0) + 1;
+  }));
+  const top = Object.entries(counts).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const biggest = foods.slice().sort((a, b) => (b.kcal || 0) - (a.kcal || 0))[0];
+
+  const maxBar = Math.max(1600, ...days.map((d) => d.t.kcal)) * 1.08;
+  const BAR_H = 120;
+  const barColor = (d) => {
+    if (d.past && d.t.kcal < BMR) return COLORS.blue;
+    if (d.t.kcal > d.target * 1.1) return "#C0503A";
+    return COLORS.accent;
+  };
+
+  const note = notes && notes[ws];
+  const writeComment = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const lines = [
+        `这一周：${formatShortDate(ws)} 到 ${formatShortDate(endKey)}，${isCurrent ? `今天是${WEEK_LABELS[(new Date().getDay() + 6) % 7]}，这周还没过完` : "已经过完"}。`,
+        ...days.map((d) => {
+          if (!d.elapsed) return `${d.lab}：还没到`;
+          const type = d.sched.type === "rest" ? "休息日" : d.sched.type === "cardio" ? "爬坡日" : "力量日";
+          const food = d.foods.length ? `吃了 ${Math.round(d.t.kcal)} 大卡（目标 ${d.target}），蛋白 ${Math.round(d.t.protein)}g、碳水 ${Math.round(d.t.carbs)}g、脂肪 ${Math.round(d.t.fat)}g，共 ${d.foods.length} 条：${d.foods.map((f) => f.name).join("、")}` : "没记饮食";
+          const train = d.sched.type === "rest" ? "" : d.rec && d.rec.trainingDone ? "，训练完成" : "，训练没完成";
+          const water = `，喝水 ${(d.rec && d.rec.water) || 0}/${waterGoalFor(d.key)} 杯`;
+          const period = mDays[d.key] ? "，经期" : "";
+          return `${d.lab}（${type}）：${food}${train}${water}${period}`;
+        }),
+        wEntry ? `本周称重：${wOf(wEntry)}kg${bfOf(wEntry) != null ? `，体脂 ${bfOf(wEntry)}%` : ""}` : "本周还没称重",
+        cur3 != null && prev3 != null ? `三周平均体重：${r1w(cur3)}kg，上一个三周平均 ${r1w(prev3)}kg` : "三周平均体重数据还不够",
+      ];
+      const token = await getAccessToken();
+      const r = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ weekly: lines.join("\n") }),
+      });
+      let j = {};
+      try {
+        j = await r.json();
+      } catch {
+        j = {};
+      }
+      if (!r.ok) throw new Error(j.error || `生成失败（${r.status}）`);
+      if (!j.comment) throw new Error("没写出来，稍后再试");
+      onNotesChange({ ...(notes || {}), [ws]: { text: j.comment, at: new Date().toISOString() } });
+    } catch (ex) {
+      setErr(ex.message || "生成失败，稍后再试");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const navBtn = (disabled) => ({
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    border: `1px solid ${COLORS.border}`,
+    background: COLORS.card,
+    color: disabled ? COLORS.border : COLORS.textSec,
+    fontSize: 18,
+    cursor: disabled ? "default" : "pointer",
+    fontFamily: fonts.body,
+  });
+
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+        <button style={navBtn(false)} onClick={() => setWs(ymd(addDays(parseYmd(ws), -7)))} aria-label="上一周">‹</button>
+        <div style={{ textAlign: "center" }}>
+          <div style={{ fontFamily: fonts.title, fontSize: 18, fontWeight: 700 }}>
+            {formatShortDate(ws)} 至 {formatShortDate(endKey)}
+          </div>
+          <div style={{ fontSize: 11.5, color: COLORS.textLight, marginTop: 2 }}>{isCurrent ? "本周" : "以前的周"}</div>
+        </div>
+        <button style={navBtn(isCurrent)} disabled={isCurrent} onClick={() => setWs(ymd(addDays(parseYmd(ws), 7)))} aria-label="下一周">›</button>
+      </div>
+
+      <WeekCard>
+        {foods.length ? (
+          <>
+            <FoodJar key={ws} foods={foods} target={weekTarget} store={stickerStore} tall label="本周目标" />
+            <div style={{ fontSize: 11.5, color: COLORS.textLight, textAlign: "center", marginTop: 8 }}>
+              这周 {recDays.length} 天有饮食记录，一共 {foods.length} 条 · 装到虚线就是一周的目标
+            </div>
+          </>
+        ) : (
+          <div style={{ textAlign: "center", color: COLORS.textLight, fontSize: 13, padding: "40px 0" }}>这周还没有饮食记录</div>
+        )}
+      </WeekCard>
+
+      <WeekCard title="热量">
+        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+          <WeekStat big={totalKcal} unit="大卡" label="这周一共" sub={`目标 ${weekTarget}`} />
+          <WeekStat big={Math.round(avg("kcal"))} unit="大卡" label="每天平均" sub={`按 ${recDays.length} 天有记录算`} />
+        </div>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: BAR_H + 22, marginTop: 18 }}>
+          {days.map((d) => (
+            <div key={d.key} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+              <div style={{ position: "relative", width: "100%", height: BAR_H, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+                <div style={{ position: "absolute", left: 0, right: 0, bottom: (d.target / maxBar) * BAR_H, borderTop: `1.5px dashed ${COLORS.border}` }} />
+                {d.foods.length > 0 && (
+                  <div style={{ position: "absolute", left: -4, right: -4, textAlign: "center", bottom: Math.max(4, (d.t.kcal / maxBar) * BAR_H) + 3, fontSize: 10, color: COLORS.textSec }}>{Math.round(d.t.kcal)}</div>
+                )}
+                <div style={{ width: "70%", height: d.foods.length ? Math.max(4, (d.t.kcal / maxBar) * BAR_H) : 0, background: barColor(d), borderRadius: "6px 6px 3px 3px", opacity: d.key === todayKey ? 0.65 : 1 }} />
+              </div>
+              <div style={{ fontSize: 11, color: d.key === todayKey ? COLORS.accent : COLORS.textLight, fontWeight: d.key === todayKey ? 700 : 500 }}>{d.lab.slice(1)}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ fontSize: 11, color: COLORS.textLight, marginTop: 6, lineHeight: 1.6 }}>
+          虚线是当天目标。<span style={{ color: COLORS.blue }}>绿色</span>是吃得低于基础代谢 {BMR}，<span style={{ color: "#C0503A" }}>红色</span>是超过目标一成以上。今天的柱子颜色浅一点，因为还没吃完。
+        </div>
+        {lowDays.length > 0 && (
+          <div style={{ fontSize: 12.5, color: COLORS.blue, background: COLORS.blueLight, borderRadius: 10, padding: "8px 10px", marginTop: 10, lineHeight: 1.55 }}>
+            {lowDays.map((d) => d.lab).join("、")}吃得比基础代谢还少。偶尔一天没关系，经常这样会掉肌肉、睡不好，下周记得吃够。
+          </div>
+        )}
+      </WeekCard>
+
+      <WeekCard title="营养（按有记录的天平均）">
+        <div style={{ display: "flex", gap: 8 }}>
+          <WeekStat big={Math.round(avg("protein"))} unit="g" label="蛋白质" sub={`${proteinDays}/${recDays.length} 天够 110g`} />
+          <WeekStat big={Math.round(avg("carbs"))} unit="g" label="碳水" sub="目标 125 到 155" />
+          <WeekStat big={Math.round(avg("fat"))} unit="g" label="脂肪" sub="目标 45" />
+        </div>
+      </WeekCard>
+
+      <WeekCard title="打卡">
+        <div style={{ display: "flex", gap: 8 }}>
+          <WeekStat big={`${trained}/${planned.length}`} label="训练完成" />
+          <WeekStat big={`${waterOK}/${elapsed.length}`} label="喝水达标" sub="按已过的天算" />
+          <WeekStat big={`${checked}/${elapsed.length}`} label="打卡天数" sub="按已过的天算" />
+        </div>
+      </WeekCard>
+
+      <WeekCard title="体重">
+        {wEntry ? (
+          <div style={{ fontSize: 13.5, color: COLORS.text, lineHeight: 1.7 }}>
+            这周称的是 <b>{wOf(wEntry)} kg</b>
+            {bfOf(wEntry) != null && <>，体脂 <b>{bfOf(wEntry)}%</b></>}。
+          </div>
+        ) : (
+          <div style={{ fontSize: 13, color: COLORS.textSec }}>这周还没称。周五早上称一次就行。</div>
+        )}
+        {cur3 != null && prev3 != null ? (
+          <div style={{ fontSize: 12.5, color: COLORS.textSec, marginTop: 4, lineHeight: 1.6 }}>
+            三周平均 {r1w(cur3)} kg，上一个三周平均 {r1w(prev3)} kg，{cur3 < prev3 - 0.05 ? `往下走了 ${r1w(prev3 - cur3)} kg` : cur3 > prev3 + 0.05 ? `往上走了 ${r1w(cur3 - prev3)} kg，先别急，再看一两周` : "基本持平"}。
+          </div>
+        ) : (
+          <div style={{ fontSize: 12, color: COLORS.textLight, marginTop: 4 }}>三周平均要多称几周才看得出来。</div>
+        )}
+      </WeekCard>
+
+      {(top.length > 0 || biggest) && (
+        <WeekCard title="这周吃得最多的">
+          {top.length > 0 ? (
+            <div style={{ fontSize: 13.5, color: COLORS.text, lineHeight: 1.8 }}>
+              {top.map(([n, c]) => `${n} ${c} 次`).join(" · ")}
+            </div>
+          ) : (
+            <div style={{ fontSize: 12.5, color: COLORS.textSec }}>没有重复吃的东西，挺多样的。</div>
+          )}
+          {biggest && (
+            <div style={{ fontSize: 12.5, color: COLORS.textSec, marginTop: 6 }}>
+              热量最高的一条：{biggest.dayLabel} {biggest.name} {Math.round(biggest.kcal)} 大卡
+            </div>
+          )}
+        </WeekCard>
+      )}
+
+      <WeekCard title="Gemini 本周点评">
+        {note ? (
+          <div style={{ fontSize: 13.5, color: COLORS.text, lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{note.text}</div>
+        ) : (
+          <div style={{ fontSize: 12.5, color: COLORS.textSec, lineHeight: 1.6 }}>点下面的按钮，让 Gemini 看完这周的记录写一段点评。写完会存下来，不会重复花额度。</div>
+        )}
+        {note && <div style={{ fontSize: 11, color: COLORS.textLight, marginTop: 6 }}>写于 {formatShortDate(ymd(new Date(note.at)))}</div>}
+        {err && <div style={{ color: "#C0503A", fontSize: 12.5, marginTop: 8 }}>{err}</div>}
+        <button
+          onClick={writeComment}
+          disabled={busy || recDays.length === 0}
+          style={{ marginTop: 10, width: "100%", minHeight: 42, border: note ? `1px solid ${COLORS.border}` : "none", background: note ? COLORS.card : COLORS.accent, color: note ? COLORS.textSec : "#fff", borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: busy ? "default" : "pointer", opacity: busy || recDays.length === 0 ? 0.6 : 1, fontFamily: fonts.body }}
+        >
+          {busy ? "正在写…" : note ? "按最新记录重新写一次" : "让 Gemini 写本周点评"}
+        </button>
+      </WeekCard>
+    </div>
+  );
+}
+
 export function wOf(v) {
   return typeof v === "number" ? v : v && typeof v.w === "number" ? v.w : null;
 }
