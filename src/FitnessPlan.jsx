@@ -70,7 +70,7 @@ const DIET_STANDARD = {
   rest: { label: "休息日", days: "周四 日", kcal: 1350, protein: 110, carbs: 125, fat: 45 },
   fiber: 25,
   rules: [
-    { title: "吃饭时间", text: "早餐随意；午饭在训练前 1 到 2 小时吃（约 11:30 到 12:00），带一小份主食，练起来才有劲；碳水的大头放在练完那一餐和晚饭。" },
+    { title: "吃饭时间", text: "起床先吃一小份再去练，比如一根香蕉加一杯豆浆，别完全空腹。练完回家吃早餐，这是练后的正餐。碳水的大头放在这顿和晚饭，12 点的便当正常吃。" },
     { title: "晚上要有碳水", text: "晚饭别完全不吃主食，碳水能帮助入睡。晚饭离睡觉留 2 到 3 小时。" },
     { title: "蛋白质分开吃", text: "110g 分到三餐和一次加餐里，每餐 25 到 35g，比一顿吃很多更好吸收。" },
     { title: "纤维和水", text: "每天纤维 25g：每餐一拳以上蔬菜，主食换一部分成燕麦、红薯、糙米。蛋白质吃得多更要多喝水。" },
@@ -302,7 +302,7 @@ function PlanScreen({ user, onSignOut }) {
           力量 4 天 · 爬坡 6 次 · 休息 2 天
         </p>
         <p style={{ fontSize: 12, color: COLORS.textLight, margin: "4px 0 0" }}>
-          13:30 开练 · 训练日 1500 · 休息日 1350 大卡 · 保护睡眠
+          8:00 开练 · 训练日 1500 · 休息日 1350 大卡 · 保护睡眠
         </p>
       </div>
 
@@ -397,7 +397,7 @@ function ScheduleView() {
                   <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>40 分钟 · 心率 {FAT_BURN_HR} · 累了就走一万步</div>
                 )}
                 {d.type === "strength" && (
-                  <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>先力量，后爬坡 · 13:30 开始</div>
+                  <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>先力量，后爬坡 · 8:00 开始</div>
                 )}
                 {d.type === "rest" && (
                   <div style={{ fontSize: 12, color: COLORS.textSec, marginTop: 3 }}>{d.day === "周四" ? "完全不练 · 明早称重" : "不进健身房 · 日常走够一万步"}</div>
@@ -412,7 +412,7 @@ function ScheduleView() {
       {/* Summary cards */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 20 }}>
         {[
-          { label: "训练时间", value: "13:30", sub: "人少，离睡觉也远" },
+          { label: "训练时间", value: "8:00", sub: "早上人少，不用抢器械" },
           { label: "燃脂心率", value: "125-145", sub: "微喘能说短句" },
           { label: "每日热量", value: "1500 / 1350", sub: "训练日 / 休息日" },
           { label: "称重", value: "每周五", sub: "早上空腹，看三周平均" },
@@ -509,7 +509,7 @@ function TrainingView() {
       <div style={{ marginBottom: 16 }}>
         <h2 style={{ fontFamily: fonts.title, fontSize: 22, fontWeight: 700, margin: "0 0 4px" }}>训练动作</h2>
         <p style={{ fontSize: 12, color: COLORS.textSec, margin: 0, lineHeight: 1.6 }}>
-          13:30 开始 · 先热身 5 分钟 · 先力量后爬坡 · 组间休息 60 到 90 秒。所有组都能做满上限次数，下次加一格配重。绿字是器械坏了时的替代。
+          8:00 开始 · 早上身体比较僵，先热身 8 到 10 分钟，第一组用轻一点的重量 · 先力量后爬坡 · 组间休息 60 到 90 秒。所有组都能做满上限次数，下次加一格配重。绿字是器械坏了时的替代。
         </p>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -683,7 +683,7 @@ function NotesView() {
     {
       icon: "🕐",
       title: "什么时候去练",
-      content: "深水埗 chocoZAP 24 小时开，建议 13:30 开始。中午到下午人少，跑步机不用抢，离睡觉也远。高强度的爬坡间歇最晚在睡前 3 到 4 小时结束；真要晚上去，就做周三那种稳态爬坡，坡度降到 8 到 10。",
+      content: "深水埗 chocoZAP 24 小时开，建议 8:00 开始。早上人少，跑步机不用抢。练完回家洗澡吃早餐，下午精力留给学习。早上去不成，下午补练也行，高强度的爬坡间歇最晚在睡前 3 到 4 小时结束。",
     },
     {
       icon: "⛰️",
